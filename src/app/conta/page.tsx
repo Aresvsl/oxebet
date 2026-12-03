@@ -35,13 +35,15 @@ export default function AccountPage() {
     authenticated: false,
     roles: [],
   });
+  const [stats, setStats] = useState({ total: 0, won: 0, pending: 0, stakedCents: 0 });
 
   useEffect(() => {
     async function load() {
       await refreshWallet();
-      const [walletRes, meRes] = await Promise.all([
+      const [walletRes, meRes, betsRes] = await Promise.all([
         fetch("/api/wallet", { cache: "no-store" }),
         fetch("/api/auth/me", { cache: "no-store" }),
+        fetch("/api/bets", { cache: "no-store" }),
       ]);
       if (walletRes.ok) {
         const data = await walletRes.json();
@@ -53,6 +55,16 @@ export default function AccountPage() {
           authenticated: Boolean(me.authenticated),
           email: me.email,
           roles: me.roles ?? [],
+        });
+      }
+      if (betsRes.ok) {
+        const b = await betsRes.json();
+        const list = (b.tickets ?? []) as Array<{ status: string; stakeCents: number }>;
+        setStats({
+          total: list.length,
+          won: list.filter((x) => x.status === "won").length,
+          pending: list.filter((x) => x.status === "pending").length,
+          stakedCents: list.reduce((acc, x) => acc + (x.stakeCents || 0), 0),
         });
       }
     }
@@ -120,6 +132,26 @@ export default function AccountPage() {
             Encerrar Sessão
           </button>
         )}
+      </div>
+
+      {/* Performance Summary */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="oxe-card rounded-2xl p-4">
+          <p className="text-[11px] text-[#929BAA]">Total de Bilhetes</p>
+          <p className="text-xl font-mono font-extrabold text-white mt-1">{stats.total}</p>
+        </div>
+        <div className="oxe-card rounded-2xl p-4">
+          <p className="text-[11px] text-[#929BAA]">Bilhetes Ganhos</p>
+          <p className="text-xl font-mono font-extrabold text-[#20C997] mt-1">{stats.won}</p>
+        </div>
+        <div className="oxe-card rounded-2xl p-4">
+          <p className="text-[11px] text-[#929BAA]">Em Aberto</p>
+          <p className="text-xl font-mono font-extrabold text-[#F5C542] mt-1">{stats.pending}</p>
+        </div>
+        <div className="oxe-card rounded-2xl p-4">
+          <p className="text-[11px] text-[#929BAA]">Volume Apostado</p>
+          <p className="text-xl font-mono font-extrabold text-white mt-1">{formatBRL(stats.stakedCents)}</p>
+        </div>
       </div>
 
       {/* Wallets Grid: Strictly separated Demo vs Real */}

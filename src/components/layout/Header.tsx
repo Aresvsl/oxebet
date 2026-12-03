@@ -25,6 +25,10 @@ export function Header() {
     isAdmin: boolean;
     email?: string;
   }>({ authenticated: false, isAdmin: false });
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState<
+    Array<{ id: string; title: string; body: string; is_read: boolean }>
+  >([]);
 
   useEffect(() => {
     fetch("/api/auth/me", { cache: "no-store" })
@@ -37,6 +41,13 @@ export function Header() {
             email: d.email,
           });
         }
+      })
+      .catch(() => {});
+
+    fetch("/api/notifications", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.notifications) setNotifications(d.notifications);
       })
       .catch(() => {});
   }, []);
@@ -95,13 +106,52 @@ export function Header() {
           )}
         </button>
 
-        <Link
-          href="/conta"
-          aria-label="Notificações e Conta"
-          className="p-2 rounded-xl bg-[#111722] border border-white/10 text-[#929BAA] hover:text-white transition"
-        >
-          <Bell className="w-4 h-4" />
-        </Link>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setNotifOpen((prev) => !prev)}
+            aria-label="Notificações"
+            className="relative p-2 rounded-xl bg-[#111722] border border-white/10 text-[#929BAA] hover:text-white transition cursor-pointer"
+          >
+            <Bell className="w-4 h-4" />
+            {notifications.some((n) => !n.is_read) && (
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F5C542]" />
+            )}
+          </button>
+
+          {notifOpen && (
+            <div className="absolute right-0 mt-2 w-72 sm:w-80 rounded-2xl bg-[#111722] border border-white/15 shadow-2xl p-3 space-y-2 z-50">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-xs font-bold text-white">Notificações</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+                    setNotifOpen(false);
+                  }}
+                  className="text-[10px] text-[#F5C542] hover:underline cursor-pointer"
+                >
+                  Marcar lidas
+                </button>
+              </div>
+              <div className="space-y-1.5 max-h-64 overflow-y-auto">
+                {notifications.map((n) => (
+                  <div
+                    key={n.id}
+                    className={`rounded-xl p-2.5 text-xs border ${
+                      n.is_read
+                        ? "bg-[#090B10]/50 border-white/5 text-[#929BAA]"
+                        : "bg-[#1B2430] border-[#F5C542]/30 text-white"
+                    }`}
+                  >
+                    <p className="font-bold">{n.title}</p>
+                    <p className="text-[11px] opacity-80 mt-0.5">{n.body}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
 
         {authInfo.isAdmin && (
           <Link

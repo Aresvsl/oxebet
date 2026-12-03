@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Trash2, X, ShieldAlert, CheckCircle2, Ticket, Sparkles, Zap } from "lucide-react";
+import { Trash2, X, ShieldAlert, CheckCircle2, Ticket, Sparkles, Zap, Share2, Check } from "lucide-react";
 import { useBetSlip } from "./BetSlipContext";
 import { formatBRL, formatOdds } from "@/lib/security/sanitize";
 
@@ -22,7 +22,18 @@ export function BetSlipPanel() {
 
   const [submitting, setSubmitting] = useState(false);
   const [acceptOddsChange, setAcceptOddsChange] = useState(true);
+  const [copiedSlip, setCopiedSlip] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+
+  function shareSlip() {
+    const lines = selections.map(
+      (s) => `• ${s.matchTitle} — ${s.selectionLabel} (${formatOdds(s.odds)})`
+    );
+    const text = `OXEBET Palpite (${formatOdds(totalOdds)}x)\n${lines.join("\n")}\nRetorno Potencial: ${formatBRL(potentialReturnCents)}`;
+    navigator.clipboard?.writeText(text).catch(() => {});
+    setCopiedSlip(true);
+    setTimeout(() => setCopiedSlip(false), 1800);
+  }
 
   const stakeCents = Math.round((Number(stakeReais.replace(",", ".")) || 0) * 100);
   const impliedProb = totalOdds > 1 ? Math.round((1 / totalOdds) * 100) : 0;
@@ -246,14 +257,24 @@ export function BetSlipPanel() {
             </div>
           </div>
 
-          <button
-            type="button"
-            disabled={submitting || stakeCents < 100}
-            onClick={handleSubmitDemoBet}
-            className="w-full py-2.5 rounded-xl bg-[#F5C542] hover:bg-[#f7cf5d] disabled:opacity-50 text-[#090B10] font-extrabold text-sm tracking-wide transition cursor-pointer shadow-lg shadow-[#F5C542]/15"
-          >
-            {submitting ? "Registrando..." : "APOSTAR AGORA"}
-          </button>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={submitting || stakeCents < 100}
+              onClick={handleSubmitDemoBet}
+              className="flex-1 py-2.5 rounded-xl bg-[#F5C542] hover:bg-[#f7cf5d] disabled:opacity-50 text-[#090B10] font-extrabold text-sm tracking-wide transition cursor-pointer shadow-lg shadow-[#F5C542]/15"
+            >
+              {submitting ? "Registrando..." : "APOSTAR AGORA"}
+            </button>
+            <button
+              type="button"
+              onClick={shareSlip}
+              title="Copiar e compartilhar palpite"
+              className="px-3 py-2.5 rounded-xl bg-[#1B2430] hover:bg-[#253141] border border-white/10 text-white transition cursor-pointer"
+            >
+              {copiedSlip ? <Check className="w-4 h-4 text-[#20C997]" /> : <Share2 className="w-4 h-4" />}
+            </button>
+          </div>
         </div>
       )}
     </aside>
