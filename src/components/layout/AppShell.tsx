@@ -45,16 +45,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Mobile / Tablet BetSlip Drawer */}
       {mobileSlipOpen && (
         <div className="xl:hidden fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm">
-          <div className="w-full max-w-sm h-full relative bg-[#111722] flex flex-col">
-            <button
-              type="button"
-              onClick={() => setMobileSlipOpen(false)}
-              aria-label="Fechar bilhete"
-              className="absolute top-3.5 right-3.5 z-10 p-1.5 rounded-lg bg-[#1B2430] text-[#929BAA] hover:text-white cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-            <BetSlipPanel />
+          <div className="w-full max-w-sm h-full bg-[#111722] flex flex-col">
+            <div className="flex items-center justify-between px-4 py-2.5 bg-[#090B10] border-b border-white/10 shrink-0">
+              <span className="text-xs font-extrabold tracking-wider text-[#F5C542]">
+                OXEBET • BILHETE
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileSlipOpen(false)}
+                aria-label="Fechar bilhete"
+                className="p-1.5 rounded-lg bg-[#1B2430] text-[#929BAA] hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 min-h-0">
+              <BetSlipPanel />
+            </div>
           </div>
         </div>
       )}

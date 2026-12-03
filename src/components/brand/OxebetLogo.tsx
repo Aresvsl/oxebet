@@ -46,11 +46,11 @@ export function OxebetLogo({ compact = false, className = "" }: OxebetLogoProps)
 
       {!compact && (
         <div className="flex flex-col leading-none">
-          <div className="flex items-baseline tracking-tight font-extrabold text-xl">
+          <div className="flex items-baseline tracking-tight font-extrabold text-lg sm:text-xl">
             <span className="text-white">OXE</span>
             <span className="text-[#F5C542]">BET</span>
           </div>
-          <span className="text-[9px] font-semibold tracking-[0.18em] text-[#929BAA] uppercase mt-0.5">
+          <span className="hidden sm:block text-[9px] font-semibold tracking-[0.18em] text-[#929BAA] uppercase mt-0.5">
             SUA JOGADA. SUA EMOÇÃO.
           </span>
         </div>

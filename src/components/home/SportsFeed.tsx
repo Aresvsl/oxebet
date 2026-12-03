@@ -179,7 +179,7 @@ export function SportsFeed({
             <option value="favorites_low">Favoritos (≤ 1.80)</option>
             <option value="underdogs">Zebras (≥ 3.00)</option>
           </select>
-          <div className="relative flex-1 sm:w-48">
+          <div className="relative w-full sm:w-48 order-first sm:order-none">
             <Search className="w-3.5 h-3.5 text-[#929BAA] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
