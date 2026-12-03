@@ -95,6 +95,23 @@ const manageSchema = z.discriminatedUnion("action", [
     maxPayoutCents: z.number().int().min(10000),
     maxEventExposureCents: z.number().int().min(50000),
   }),
+  z.object({
+    action: z.literal("revoke_user_role"),
+    userId: z.string().uuid(),
+    role: z.enum(["admin", "operator", "support", "auditor"]),
+  }),
+  z.object({
+    action: z.literal("send_crm_notification"),
+    targetUserId: z.string().optional(), // empty = broadcast to all profiles
+    category: z.enum(["match_alert", "result_alert", "security", "system", "compliance"]),
+    title: z.string().min(3).max(120),
+    body: z.string().min(3).max(400),
+  }),
+  z.object({
+    action: z.literal("adjust_demo_balance"),
+    userId: z.string().uuid(),
+    deltaCents: z.number().int().min(-1_000_000).max(1_000_000),
+  }),
 ]);
 
 export async function POST(req: NextRequest) {
@@ -317,6 +334,104 @@ export async function POST(req: NextRequest) {
       details: data,
     });
     return NextResponse.json({ ok: true });
+  }
+
+  if (data.action === "revoke_user_role") {
+    if (!hasRequiredRole(actor.roles, ["superadmin"])) {
+      return NextResponse.json({ error: "Apenas superadmin pode remover papéis." }, { status: 403 });
+    }
+    if (!admin) return NextResponse.json({ error: "Supabase não configurado." }, { status: 500 });
+
+    await admin
+      .from("user_roles")
+      .delete()
+      .eq("user_id", data.userId)
+      .eq("role", data.role);
+
+    await recordAuditLog({
+      actorId: actor.userId,
+      action: "admin.role_revoked",
+      entityType: "user_roles",
+      entityId: data.userId,
+      details: { role: data.role },
+    });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (data.action === "send_crm_notification") {
+    if (!admin) return NextResponse.json({ error: "Supabase não configurado." }, { status: 500 });
+
+    if (data.targetUserId) {
+      await admin.from("notifications").insert({
+        user_id: data.targetUserId,
+        category: data.category,
+        title: data.title,
+        body: data.body,
+      });
+    } else {
+      const { data: allProfiles } = await admin.from("profiles").select("id").limit(100);
+      if (allProfiles && allProfiles.length > 0) {
+        await admin.from("notifications").insert(
+          allProfiles.map((p) => ({
+            user_id: p.id,
+            category: data.category,
+            title: data.title,
+            body: data.body,
+          }))
+        );
+      }
+    }
+
+    await recordAuditLog({
+      actorId: actor.userId,
+      action: "admin.crm_notification_sent",
+      entityType: "notifications",
+      details: { targetUserId: data.targetUserId ?? "broadcast", title: data.title },
+    });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (data.action === "adjust_demo_balance") {
+    if (!hasRequiredRole(actor.roles, ["superadmin", "admin"])) {
+      return NextResponse.json({ error: "Requer perfil admin ou superadmin." }, { status: 403 });
+    }
+    if (!admin) return NextResponse.json({ error: "Supabase não configurado." }, { status: 500 });
+
+    let { data: wallet } = await admin
+      .from("demo_wallets")
+      .select("*")
+      .eq("user_id", data.userId)
+      .maybeSingle();
+
+    if (!wallet) {
+      const { data: created } = await admin
+        .from("demo_wallets")
+        .insert({ user_id: data.userId, balance_cents: 100_000, reserved_cents: 0 })
+        .select("*")
+        .single();
+      wallet = created;
+    }
+
+    const nextBalance = Math.max(0, (wallet?.balance_cents ?? 0) + data.deltaCents);
+    await admin.from("demo_wallets").update({ balance_cents: nextBalance }).eq("id", wallet.id);
+
+    await admin.from("demo_transactions").insert({
+      demo_wallet_id: wallet.id,
+      user_id: data.userId,
+      idempotency_key: `admin-adj-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      tx_type: data.deltaCents >= 0 ? "demo_grant" : "bet_stake",
+      amount_cents: Math.max(1, Math.abs(data.deltaCents)),
+      balance_after_cents: nextBalance,
+    });
+
+    await recordAuditLog({
+      actorId: actor.userId,
+      action: "admin.demo_balance_adjusted",
+      entityType: "demo_wallets",
+      entityId: data.userId,
+      details: { deltaCents: data.deltaCents, nextBalance },
+    });
+    return NextResponse.json({ ok: true, nextBalance });
   }
 
   return NextResponse.json({ error: "Ação não suportada." }, { status: 400 });

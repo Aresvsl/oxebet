@@ -59,15 +59,23 @@ export async function GET(req: NextRequest) {
   }> = [];
   let dbAuditLogs: Array<{ action: string; entityType: string; createdAt: string }> = [];
   let totalStakedCents = 0;
+  let totalWalletBalanceCents = 0;
+  const walletBalanceMap = new Map<string, number>();
 
   if (admin) {
-    const [profilesRes, rolesRes, ticketsRes, integrationsRes, auditRes] = await Promise.all([
-      admin.from("profiles").select("id, full_name, kyc_status, account_status, created_at").order("created_at", { ascending: false }).limit(50),
+    const [profilesRes, rolesRes, ticketsRes, walletsRes, integrationsRes, auditRes] = await Promise.all([
+      admin.from("profiles").select("id, full_name, phone, kyc_status, account_status, created_at").order("created_at", { ascending: false }).limit(50),
       admin.from("user_roles").select("user_id, role"),
       admin.from("demo_tickets").select("id, user_id, ticket_type, stake_cents, total_odds, potential_return_cents, status, created_at").order("created_at", { ascending: false }).limit(50),
+      admin.from("demo_wallets").select("user_id, balance_cents"),
       admin.from("api_integrations").select("provider_key, display_name, category, status"),
       admin.from("audit_logs").select("action, entity_type, created_at").order("created_at", { ascending: false }).limit(30),
     ]);
+
+    for (const w of walletsRes.data ?? []) {
+      totalWalletBalanceCents += w.balance_cents ?? 0;
+      walletBalanceMap.set(w.user_id, w.balance_cents ?? 0);
+    }
 
     const rolesMap = new Map<string, string[]>();
     for (const r of rolesRes.data ?? []) {
@@ -82,6 +90,7 @@ export async function GET(req: NextRequest) {
       kycStatus: p.kyc_status,
       accountStatus: p.account_status,
       roles: rolesMap.get(p.id) ?? ["user"],
+      balanceCents: walletBalanceMap.get(p.id) ?? 0,
       createdAt: p.created_at,
     }));
 
@@ -121,6 +130,7 @@ export async function GET(req: NextRequest) {
       totalTickets: tickets.length,
       pendingTickets: tickets.filter((t) => t.status === "pending").length,
       totalStakedCents,
+      totalWalletBalanceCents,
       totalMatches: matches.length,
       liveMatches,
       isDemoData,
