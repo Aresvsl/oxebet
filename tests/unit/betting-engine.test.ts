@@ -2,8 +2,10 @@ import { describe, it, expect } from "vitest";
 import {
   calculateCombinedOdds,
   calculatePotentialReturnCents,
+  calculateNamedSystemLines,
   validateBetTicket,
 } from "@/modules/betting-engine/validator";
+import { evaluateEarlyPayout, evaluateBoreDrawRefund } from "@/modules/betting-engine/rules";
 import { BettingEngine } from "@/modules/betting-engine/service";
 import type { MatchDTO } from "@/modules/sports-engine/types";
 
@@ -108,5 +110,23 @@ describe("BettingEngine & Ticket Validator", () => {
     if (first.ok && second.ok) {
       expect(first.ticket.id).toBe(second.ticket.id);
     }
+  });
+
+  it("calculates Trixie (4), Patent (7) and Yankee (11) system bet lines", () => {
+    expect(calculateNamedSystemLines([2, 2, 2], "trixie").totalBets).toBe(4);
+    expect(calculateNamedSystemLines([2, 2, 2], "patent").totalBets).toBe(7);
+    expect(calculateNamedSystemLines([2, 2, 2, 2], "yankee").totalBets).toBe(11);
+  });
+
+  it("evaluates Early Payout (2 goals / 20 NBA pts) and Bore Draw 0x0 refund", () => {
+    expect(
+      evaluateEarlyPayout({ sportSlug: "futebol", homeScore: 2, awayScore: 0, backedSide: "home" }).triggered
+    ).toBe(true);
+    expect(
+      evaluateEarlyPayout({ sportSlug: "basquete", homeScore: 50, awayScore: 72, backedSide: "away" }).triggered
+    ).toBe(true);
+    expect(
+      evaluateBoreDrawRefund({ sportSlug: "futebol", marketKey: "correct_score", homeScore: 0, awayScore: 0, status: "finished" })
+    ).toBe(true);
   });
 });

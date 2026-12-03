@@ -47,6 +47,7 @@ export function BetSlipPanel() {
   const [importCode, setImportCode] = useState("");
   const [targetMode, setTargetMode] = useState(false);
   const [targetReturnReais, setTargetReturnReais] = useState("100");
+  const [minOddsGuard, setMinOddsGuard] = useState("");
   const [panelTab, setPanelTab] = useState<"slip" | "my_bets">("slip");
   const [myBets, setMyBets] = useState<BetTicketDTO[]>([]);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
@@ -75,6 +76,9 @@ export function BetSlipPanel() {
   const isMultiSingles = ticketType === "single" && selections.length > 1;
   const totalOutlayCents = isMultiSingles ? rawStakeCents * selections.length : rawStakeCents;
   const insufficientBalance = totalOutlayCents > demoBalanceCents;
+  const minOddsValue = Number(minOddsGuard.replace(",", "."));
+  const belowMinOdds =
+    Boolean(minOddsGuard) && !Number.isNaN(minOddsValue) && totalOdds < minOddsValue;
 
   const bonusRate = calculateMultiBonusRate(selections.length, ticketType);
   const systemCombos =
@@ -508,8 +512,7 @@ export function BetSlipPanel() {
             </div>
           )}
 
-          {/* Target Return Toggle */}
-          <div className="flex items-center justify-between text-[11px]">
+          <div className="flex items-center justify-between gap-2 text-[11px]">
             <button
               type="button"
               onClick={() => setTargetMode((prev) => !prev)}
@@ -518,8 +521,17 @@ export function BetSlipPanel() {
               }`}
             >
               <Target className="w-3.5 h-3.5" />
-              {targetMode ? "Modo Retorno Alvo (Ativo)" : "Calcular por Retorno Alvo"}
+              {targetMode ? "Retorno Alvo (Ativo)" : "Retorno Alvo"}
             </button>
+            <input
+              type="number"
+              step="0.1"
+              min="1.01"
+              value={minOddsGuard}
+              onChange={(e) => setMinOddsGuard(e.target.value)}
+              placeholder="Odd mín."
+              className="w-20 bg-[#1B2430] border border-white/10 rounded-lg px-2 py-1 text-[11px] font-mono text-white"
+            />
           </div>
 
           {targetMode && (
@@ -616,12 +628,14 @@ export function BetSlipPanel() {
           <div className="flex gap-2">
             <button
               type="button"
-              disabled={submitting || rawStakeCents < 100 || insufficientBalance}
+              disabled={submitting || rawStakeCents < 100 || insufficientBalance || belowMinOdds}
               onClick={handleSubmitBet}
               className="flex-1 py-2.5 rounded-xl bg-[#F5C542] hover:bg-[#f7cf5d] disabled:opacity-50 text-[#090B10] font-extrabold text-sm tracking-wide transition cursor-pointer shadow-lg shadow-[#F5C542]/15"
             >
               {insufficientBalance
                 ? "SALDO INSUFICIENTE"
+                : belowMinOdds
+                ? `ODD ABAIXO DE ${minOddsGuard}`
                 : submitting
                 ? "Registrando..."
                 : isMultiSingles

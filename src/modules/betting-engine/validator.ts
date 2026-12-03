@@ -34,12 +34,58 @@ export function calculateMultiBonusRate(selectionsCount: number, ticketType: str
 export function calculateSystemCombinations(oddsList: number[], size = 2): number[][] {
   if (oddsList.length < size) return [];
   const results: number[][] = [];
-  for (let i = 0; i < oddsList.length; i++) {
-    for (let j = i + 1; j < oddsList.length; j++) {
-      results.push([oddsList[i], oddsList[j]]);
+  function backtrack(start: number, current: number[]) {
+    if (current.length === size) {
+      results.push([...current]);
+      return;
+    }
+    for (let i = start; i < oddsList.length; i++) {
+      current.push(oddsList[i]);
+      backtrack(i + 1, current);
+      current.pop();
     }
   }
+  backtrack(0, []);
   return results;
+}
+
+export function calculateNamedSystemLines(
+  oddsList: number[],
+  systemName: "trixie" | "patent" | "yankee"
+): { totalBets: number; combinedMultiplierSum: number } {
+  if (systemName === "trixie" && oddsList.length >= 3) {
+    const sub = oddsList.slice(0, 3);
+    const doubles = calculateSystemCombinations(sub, 2);
+    const trebles = calculateSystemCombinations(sub, 3);
+    const all = [...doubles, ...trebles];
+    return {
+      totalBets: all.length, // 4 bets
+      combinedMultiplierSum: all.reduce((acc, g) => acc + g.reduce((a, b) => a * b, 1), 0),
+    };
+  }
+  if (systemName === "patent" && oddsList.length >= 3) {
+    const sub = oddsList.slice(0, 3);
+    const singles = sub.map((o) => [o]);
+    const doubles = calculateSystemCombinations(sub, 2);
+    const trebles = calculateSystemCombinations(sub, 3);
+    const all = [...singles, ...doubles, ...trebles];
+    return {
+      totalBets: all.length, // 7 bets
+      combinedMultiplierSum: all.reduce((acc, g) => acc + g.reduce((a, b) => a * b, 1), 0),
+    };
+  }
+  if (systemName === "yankee" && oddsList.length >= 4) {
+    const sub = oddsList.slice(0, 4);
+    const doubles = calculateSystemCombinations(sub, 2);
+    const trebles = calculateSystemCombinations(sub, 3);
+    const fourfolds = calculateSystemCombinations(sub, 4);
+    const all = [...doubles, ...trebles, ...fourfolds];
+    return {
+      totalBets: all.length, // 11 bets
+      combinedMultiplierSum: all.reduce((acc, g) => acc + g.reduce((a, b) => a * b, 1), 0),
+    };
+  }
+  return { totalBets: 0, combinedMultiplierSum: 0 };
 }
 
 export function calculatePotentialReturnCents(stakeCents: number, totalOdds: number): number {

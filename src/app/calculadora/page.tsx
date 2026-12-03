@@ -3,10 +3,11 @@
 import React, { useState } from "react";
 import { Calculator, Plus, Trash2, Sparkles } from "lucide-react";
 import { formatBRL, formatOdds } from "@/lib/security/sanitize";
+import { calculateNamedSystemLines } from "@/modules/betting-engine/validator";
 
 export default function OddsCalculatorPage() {
   const [stakeReais, setStakeReais] = useState("50");
-  const [oddsList, setOddsList] = useState<string[]>(["1.85", "2.10", "1.65"]);
+  const [oddsList, setOddsList] = useState<string[]>(["1.85", "2.10", "1.65", "1.95"]);
 
   const numericOdds = oddsList
     .map((o) => Number(o.replace(",", ".")))
@@ -18,6 +19,10 @@ export default function OddsCalculatorPage() {
   const potentialReturnCents = Math.round(stakeCents * combinedOdds);
   const netProfitCents = Math.max(0, potentialReturnCents - stakeCents);
   const impliedProb = combinedOdds > 1 ? ((1 / combinedOdds) * 100).toFixed(1) : "0.0";
+
+  const trixie = calculateNamedSystemLines(numericOdds, "trixie");
+  const patent = calculateNamedSystemLines(numericOdds, "patent");
+  const yankee = calculateNamedSystemLines(numericOdds, "yankee");
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
@@ -119,6 +124,28 @@ export default function OddsCalculatorPage() {
           <span>
             Dica: odds combinadas com menor probabilidade exigem gestão de banca conservadora (1% a 3% por bilhete).
           </span>
+        </div>
+
+        {/* Named Systems: Trixie, Patent, Yankee */}
+        <div className="pt-2 border-t border-white/10 space-y-2.5">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-[#929BAA]">
+            Sistemas Completos (Valor por linha: {formatBRL(stakeCents)})
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+            {[
+              { name: "Trixie (3 jogos)", info: trixie },
+              { name: "Patent (3 jogos)", info: patent },
+              { name: "Yankee (4 jogos)", info: yankee },
+            ].map((sys) => (
+              <div key={sys.name} className="rounded-xl bg-[#111722] border border-white/10 p-3 space-y-1">
+                <p className="font-bold text-white">{sys.name}</p>
+                <p className="text-[#929BAA]">{sys.info.totalBets} apostas combinadas</p>
+                <p className="font-mono text-[#20C997] font-bold">
+                  Máx: {formatBRL(Math.round(stakeCents * sys.info.combinedMultiplierSum))}
+                </p>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>
