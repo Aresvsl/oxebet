@@ -42,11 +42,11 @@ export default function HistoryPage() {
     }
   }
 
-  async function handleCashout(ticketId: string) {
+  async function handleCashout(ticketId: string, partial = false) {
     const res = await fetch("/api/bets/cashout", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ticketId }),
+      body: JSON.stringify({ ticketId, partial }),
     });
     if (res.ok) {
       await loadTickets();
@@ -160,11 +160,20 @@ export default function HistoryPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => handleCashout(t.id)}
+                        onClick={() => handleCashout(t.id, false)}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#F5C542] text-[#090B10] hover:bg-[#f7cf5d] font-extrabold cursor-pointer"
                       >
                         <Banknote className="w-3.5 h-3.5" /> Cash Out ({formatBRL(cashoutOfferCents)})
                       </button>
+                      {t.stakeCents >= 400 && (
+                        <button
+                          type="button"
+                          onClick={() => handleCashout(t.id, true)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F5C542]/15 border border-[#F5C542]/40 text-[#F5C542] font-bold cursor-pointer"
+                        >
+                          50% ({formatBRL(Math.round(cashoutOfferCents * 0.5))})
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleSettle(t.id, "won")}

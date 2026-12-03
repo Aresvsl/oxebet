@@ -8,10 +8,10 @@ import { recordAuditLog } from "@/lib/security/audit";
 
 const cashoutSchema = z.object({
   ticketId: z.string().min(1),
+  partial: z.boolean().optional(),
 });
 
 export function calculateCashoutCents(stakeCents: number): number {
-  // Fair early cashout offer (88% of stake on pending pre-match/live tickets)
   return Math.max(100, Math.round(stakeCents * 0.88));
 }
 
@@ -46,13 +46,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Cash Out disponível apenas para bilhetes pendentes." }, { status: 400 });
     }
 
-    const cashoutCents = calculateCashoutCents(ticket.stake_cents);
+    const fullOffer = calculateCashoutCents(ticket.stake_cents);
+    const isPartial = Boolean(parsed.data.partial) && ticket.stake_cents >= 400;
+    const cashoutCents = isPartial ? Math.round(fullOffer * 0.5) : fullOffer;
     const settledAt = new Date().toISOString();
 
-    await admin
-      .from("demo_tickets")
-      .update({ status: "cancelled", settled_at: settledAt })
-      .eq("id", ticket.id);
+    if (isPartial) {
+      await admin
+        .from("demo_tickets")
+        .update({
+          stake_cents: Math.round(ticket.stake_cents * 0.5),
+          potential_return_cents: Math.round(ticket.potential_return_cents * 0.5),
+        })
+        .eq("id", ticket.id);
+    } else {
+      await admin
+        .from("demo_tickets")
+        .update({ status: "cancelled", settled_at: settledAt })
+        .eq("id", ticket.id);
+    }
 
     const { data: wallet } = await admin
       .from("demo_wallets")
@@ -66,7 +78,7 @@ export async function POST(req: NextRequest) {
     await admin.from("demo_transactions").insert({
       demo_wallet_id: wallet.id,
       user_id: actor.userId,
-      idempotency_key: `cashout:${ticket.id}`,
+      idempotency_key: `cashout${isPartial ? "-50" : ""}:${ticket.id}:${Date.now()}`,
       tx_type: "bet_refund",
       amount_cents: cashoutCents,
       balance_after_cents: newBalance,
@@ -75,14 +87,15 @@ export async function POST(req: NextRequest) {
 
     await recordAuditLog({
       actorId: actor.userId,
-      action: "bet.cashout_executed",
+      action: isPartial ? "bet.partial_cashout_executed" : "bet.cashout_executed",
       entityType: "demo_ticket",
       entityId: ticket.id,
-      details: { stakeCents: ticket.stake_cents, cashoutCents },
+      details: { stakeCents: ticket.stake_cents, cashoutCents, partial: isPartial },
     });
 
     return NextResponse.json({
       cashoutCents,
+      partial: isPartial,
       demoWallet: {
         userId: actor.userId,
         balanceCents: newBalance,

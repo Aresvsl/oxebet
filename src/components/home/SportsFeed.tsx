@@ -36,7 +36,7 @@ export function SportsFeed({
   const { toggleSelection, clearSlip, isSelected } = useBetSlip();
   const [sport, setSport] = useState(initialSport);
   const [search, setSearch] = useState("");
-  const [oddsFilter, setOddsFilter] = useState<"all" | "favorites_low" | "underdogs">("all");
+  const [oddsFilter, setOddsFilter] = useState<"all" | "favorites_low" | "underdogs" | "soon">("all");
   const [viewMode, setViewMode] = useState<"cards" | "grid">("cards");
   const [matches, setMatches] = useState<MatchDTO[]>([]);
   const [isDemoData, setIsDemoData] = useState(false);
@@ -70,6 +70,10 @@ export function SportsFeed({
 
   useEffect(() => {
     void loadMatches(false);
+    const interval = setInterval(() => {
+      void loadMatches(true);
+    }, 60_000);
+    return () => clearInterval(interval);
   }, [loadMatches]);
 
   let filteredMatches = onlyFavorites
@@ -100,6 +104,11 @@ export function SportsFeed({
   } else if (oddsFilter === "underdogs") {
     filteredMatches = filteredMatches.filter((m) =>
       m.markets[0]?.selections.some((s) => s.odds >= 3.0)
+    );
+  } else if (oddsFilter === "soon") {
+    const threeHoursFromNow = Date.now() + 3 * 3_600_000;
+    filteredMatches = filteredMatches.filter(
+      (m) => new Date(m.startsAt).getTime() <= threeHoursFromNow
     );
   }
 
@@ -172,10 +181,11 @@ export function SportsFeed({
           <select
             aria-label="Filtrar por faixa de odds"
             value={oddsFilter}
-            onChange={(e) => setOddsFilter(e.target.value as "all" | "favorites_low" | "underdogs")}
+            onChange={(e) => setOddsFilter(e.target.value as "all" | "favorites_low" | "underdogs" | "soon")}
             className="bg-[#111722] border border-white/10 rounded-xl px-2.5 py-2 text-xs text-[#929BAA] focus:outline-none"
           >
             <option value="all">Todas Odds</option>
+            <option value="soon">Começando em Breve (3h)</option>
             <option value="favorites_low">Favoritos (≤ 1.80)</option>
             <option value="underdogs">Zebras (≥ 3.00)</option>
           </select>

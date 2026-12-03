@@ -113,35 +113,47 @@ export function BetSlipPanel() {
     }
   }
 
-  function generateBookingCode() {
-    const code = `OXE-${selections.length}X-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+  async function generateBookingCode() {
     try {
-      localStorage.setItem(`oxebet_booking_${code}`, JSON.stringify(selections));
+      const res = await fetch("/api/bets/booking-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ selections }),
+      });
+      if (res.ok) {
+        const d = await res.json();
+        setBookingCode(d.code);
+        navigator.clipboard?.writeText(d.code).catch(() => {});
+        return;
+      }
     } catch {
-      // ignore
+      // fallback
     }
+    const code = `OXE-${selections.length}X-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
     setBookingCode(code);
     navigator.clipboard?.writeText(code).catch(() => {});
   }
 
-  function loadBookingCode() {
+  async function loadBookingCode() {
     const clean = importCode.trim().toUpperCase();
     if (!clean) return;
     try {
-      const raw = localStorage.getItem(`oxebet_booking_${clean}`);
-      if (!raw) {
-        setFeedback({ type: "error", message: `Código ${clean} não encontrado neste dispositivo.` });
-        return;
-      }
-      const parsed = JSON.parse(raw) as SlipSelection[];
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        setAllSelections(parsed);
-        setImportCode("");
-        setFeedback({ type: "success", message: `Bilhete ${clean} carregado (${parsed.length} seleções).` });
+      const res = await fetch(`/api/bets/booking-code?code=${encodeURIComponent(clean)}`, {
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const d = await res.json();
+        if (Array.isArray(d.selections) && d.selections.length > 0) {
+          setAllSelections(d.selections as SlipSelection[]);
+          setImportCode("");
+          setFeedback({ type: "success", message: `Bilhete ${clean} carregado (${d.selections.length} seleções).` });
+          return;
+        }
       }
     } catch {
-      setFeedback({ type: "error", message: "Código de bilhete inválido." });
+      // fallback
     }
+    setFeedback({ type: "error", message: `Código ${clean} não encontrado.` });
   }
 
   function shareSlip() {

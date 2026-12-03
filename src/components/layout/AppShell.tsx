@@ -8,6 +8,7 @@ import { MobileBottomNav } from "./MobileBottomNav";
 import { Footer } from "./Footer";
 import { BetSlipPanel } from "@/components/bet-slip/BetSlipPanel";
 import { useBetSlip } from "@/components/bet-slip/BetSlipContext";
+import { CommandPalette } from "./CommandPalette";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { mobileSlipOpen, setMobileSlipOpen } = useBetSlip();
@@ -20,6 +21,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#090B10] text-white">
+      <CommandPalette />
       <Header />
 
       <div className="flex-1 flex min-h-0">

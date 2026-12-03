@@ -13,6 +13,7 @@ import {
   Calculator,
   Award,
   Gift,
+  LifeBuoy,
 } from "lucide-react";
 import { SportIcon } from "@/components/brand/SportIcons";
 
@@ -41,6 +42,7 @@ const USER_NAV = [
   { href: "/promocoes", label: "Vantagens", icon: Gift },
   { href: "/calculadora", label: "Calculadora", icon: Calculator },
   { href: "/conta", label: "Minha conta", icon: UserCircle },
+  { href: "/suporte", label: "Suporte", icon: LifeBuoy },
 ];
 
 export function Sidebar() {
