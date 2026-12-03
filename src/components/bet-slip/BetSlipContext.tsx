@@ -17,8 +17,8 @@ export interface SlipSelection {
 
 interface BetSlipContextValue {
   selections: SlipSelection[];
-  ticketType: "single" | "multiple";
-  setTicketType: (t: "single" | "multiple") => void;
+  ticketType: "single" | "multiple" | "system";
+  setTicketType: (t: "single" | "multiple" | "system") => void;
   stakeReais: string;
   setStakeReais: (v: string) => void;
   totalOdds: number;
@@ -40,7 +40,7 @@ const BetSlipContext = createContext<BetSlipContextValue | null>(null);
 
 export function BetSlipProvider({ children }: { children: React.ReactNode }) {
   const [selections, setSelections] = useState<SlipSelection[]>([]);
-  const [ticketType, setTicketType] = useState<"single" | "multiple">("single");
+  const [ticketType, setTicketType] = useState<"single" | "multiple" | "system">("single");
   const [stakeReais, setStakeReais] = useState<string>("20");
   const [demoBalanceCents, setDemoBalanceCents] = useState<number>(100_000);
   const [favorites, setFavorites] = useState<string[]>([]);

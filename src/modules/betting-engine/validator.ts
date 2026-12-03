@@ -24,6 +24,24 @@ export function calculateCombinedOdds(oddsList: number[]): number {
   return Number(raw.toFixed(4));
 }
 
+export function calculateMultiBonusRate(selectionsCount: number, ticketType: string): number {
+  if (ticketType !== "multiple" || selectionsCount < 3) return 0;
+  if (selectionsCount === 3) return 0.05;
+  if (selectionsCount === 4) return 0.1;
+  return 0.15;
+}
+
+export function calculateSystemCombinations(oddsList: number[], size = 2): number[][] {
+  if (oddsList.length < size) return [];
+  const results: number[][] = [];
+  for (let i = 0; i < oddsList.length; i++) {
+    for (let j = i + 1; j < oddsList.length; j++) {
+      results.push([oddsList[i], oddsList[j]]);
+    }
+  }
+  return results;
+}
+
 export function calculatePotentialReturnCents(stakeCents: number, totalOdds: number): number {
   return Math.round(stakeCents * totalOdds);
 }
@@ -40,7 +58,7 @@ export function validateBetTicket(
     return { valid: false, errorCode: "INVALID_STAKE", message: "Valor mínimo é R$ 1,00." };
   }
 
-  if (input.ticketType === "multiple") {
+  if (input.ticketType === "multiple" || input.ticketType === "system") {
     const matchIds = new Set<string>();
     for (const sel of input.selections) {
       if (matchIds.has(sel.matchId)) {

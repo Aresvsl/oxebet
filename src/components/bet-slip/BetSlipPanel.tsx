@@ -1,9 +1,24 @@
 "use client";
 
 import React, { useState } from "react";
-import { Trash2, X, ShieldAlert, CheckCircle2, Ticket, Sparkles, Zap, Share2, Check } from "lucide-react";
+import {
+  Trash2,
+  X,
+  ShieldAlert,
+  CheckCircle2,
+  Ticket,
+  Sparkles,
+  Zap,
+  Share2,
+  Check,
+  QrCode,
+} from "lucide-react";
 import { useBetSlip } from "./BetSlipContext";
 import { formatBRL, formatOdds } from "@/lib/security/sanitize";
+import {
+  calculateMultiBonusRate,
+  calculateSystemCombinations,
+} from "@/modules/betting-engine/validator";
 
 export function BetSlipPanel() {
   const {
@@ -23,36 +38,70 @@ export function BetSlipPanel() {
   const [submitting, setSubmitting] = useState(false);
   const [acceptOddsChange, setAcceptOddsChange] = useState(true);
   const [copiedSlip, setCopiedSlip] = useState(false);
+  const [bookingCode, setBookingCode] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+
+  const stakeCents = Math.round((Number(stakeReais.replace(",", ".")) || 0) * 100);
+  const insufficientBalance = stakeCents > demoBalanceCents;
+
+  // Multi Bonus & System Calculations
+  const bonusRate = calculateMultiBonusRate(selections.length, ticketType);
+  const systemCombos =
+    ticketType === "system" && selections.length >= 3
+      ? calculateSystemCombinations(selections.map((s) => s.odds), 2)
+      : [];
+
+  const effectiveReturnCents =
+    ticketType === "system" && systemCombos.length > 0
+      ? Math.round(
+          (stakeCents / systemCombos.length) *
+            systemCombos.reduce((acc, pair) => acc + pair[0] * pair[1], 0)
+        )
+      : Math.round(potentialReturnCents * (1 + bonusRate));
+
+  const bonusCents =
+    ticketType === "multiple" && bonusRate > 0
+      ? Math.round(potentialReturnCents * bonusRate)
+      : 0;
+  const netProfitCents = Math.max(0, effectiveReturnCents - stakeCents);
+  const impliedProb = totalOdds > 1 ? Math.round((1 / totalOdds) * 100) : 0;
+
+  function applyBankrollPct(pct: number) {
+    const amountReais = Math.max(1, Math.floor((demoBalanceCents * pct) / 100));
+    setStakeReais(String(amountReais));
+  }
+
+  function generateBookingCode() {
+    const code = `OXE-${selections.length}X-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+    setBookingCode(code);
+    navigator.clipboard?.writeText(code).catch(() => {});
+  }
 
   function shareSlip() {
     const lines = selections.map(
       (s) => `• ${s.matchTitle} — ${s.selectionLabel} (${formatOdds(s.odds)})`
     );
-    const text = `OXEBET Palpite (${formatOdds(totalOdds)}x)\n${lines.join("\n")}\nRetorno Potencial: ${formatBRL(potentialReturnCents)}`;
+    const text = `OXEBET Palpite (${ticketType.toUpperCase()} • ${formatOdds(totalOdds)}x)\n${lines.join("\n")}\nRetorno Potencial: ${formatBRL(effectiveReturnCents)}`;
     navigator.clipboard?.writeText(text).catch(() => {});
     setCopiedSlip(true);
     setTimeout(() => setCopiedSlip(false), 1800);
   }
 
-  const stakeCents = Math.round((Number(stakeReais.replace(",", ".")) || 0) * 100);
-  const impliedProb = totalOdds > 1 ? Math.round((1 / totalOdds) * 100) : 0;
-  const hasMultiBoost = ticketType === "multiple" && selections.length >= 3;
-
-  async function handleSubmitDemoBet() {
-    if (selections.length === 0 || stakeCents < 100) return;
+  async function handleSubmitBet() {
+    if (selections.length === 0 || stakeCents < 100 || insufficientBalance) return;
     setSubmitting(true);
     setFeedback(null);
 
     try {
       const idempotencyKey = `bet-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+      const resolvedType = selections.length > 1 ? ticketType : "single";
       const payload = {
         idempotencyKey,
         mode: "demo" as const,
-        ticketType: selections.length > 1 ? ticketType : "single",
+        ticketType: resolvedType,
         stakeCents,
         acceptOddsChange,
-        selections: (selections.length > 1 && ticketType === "multiple"
+        selections: (selections.length > 1 && resolvedType !== "single"
           ? selections
           : [selections[0]]
         ).map((s) => ({
@@ -81,6 +130,7 @@ export function BetSlipPanel() {
           type: "success",
           message: `Bilhete ${data.ticket.id.slice(0, 12)}... confirmado! Retorno potencial: ${formatBRL(data.ticket.potentialReturnCents)}.`,
         });
+        setBookingCode(null);
         clearSlip();
         await refreshWallet();
       }
@@ -104,14 +154,24 @@ export function BetSlipPanel() {
           )}
         </div>
         {selections.length > 0 && (
-          <button
-            type="button"
-            onClick={clearSlip}
-            className="text-xs text-[#929BAA] hover:text-[#EF4444] inline-flex items-center gap-1 transition-colors cursor-pointer"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            Limpar
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={generateBookingCode}
+              title="Gerar código do bilhete"
+              className="text-xs text-[#929BAA] hover:text-[#F5C542] inline-flex items-center gap-1 transition-colors cursor-pointer"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={clearSlip}
+              className="text-xs text-[#929BAA] hover:text-[#EF4444] inline-flex items-center gap-1 transition-colors cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Limpar
+            </button>
+          </div>
         )}
       </div>
 
@@ -124,12 +184,13 @@ export function BetSlipPanel() {
         </span>
       </div>
 
+      {/* Mode Tabs: Simples / Múltipla / Sistema */}
       {selections.length > 1 && (
-        <div className="p-3 border-b border-white/10 grid grid-cols-2 gap-1.5 bg-[#090B10]/50">
+        <div className="p-2.5 border-b border-white/10 grid grid-cols-3 gap-1.5 bg-[#090B10]/50">
           <button
             type="button"
             onClick={() => setTicketType("single")}
-            className={`py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
+            className={`py-1.5 text-[11px] font-bold rounded-lg transition cursor-pointer ${
               ticketType === "single"
                 ? "bg-[#F5C542] text-[#090B10]"
                 : "bg-[#1B2430] text-[#929BAA] hover:text-white"
@@ -140,13 +201,25 @@ export function BetSlipPanel() {
           <button
             type="button"
             onClick={() => setTicketType("multiple")}
-            className={`py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer ${
+            className={`py-1.5 text-[11px] font-bold rounded-lg transition cursor-pointer ${
               ticketType === "multiple"
                 ? "bg-[#F5C542] text-[#090B10]"
                 : "bg-[#1B2430] text-[#929BAA] hover:text-white"
             }`}
           >
             Múltipla ({selections.length})
+          </button>
+          <button
+            type="button"
+            disabled={selections.length < 3}
+            onClick={() => setTicketType("system")}
+            className={`py-1.5 text-[11px] font-bold rounded-lg transition cursor-pointer disabled:opacity-40 ${
+              ticketType === "system"
+                ? "bg-[#F5C542] text-[#090B10]"
+                : "bg-[#1B2430] text-[#929BAA] hover:text-white"
+            }`}
+          >
+            Sistema 2/{selections.length}
           </button>
         </div>
       )}
@@ -166,6 +239,13 @@ export function BetSlipPanel() {
               <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
             )}
             <span>{feedback.message}</span>
+          </div>
+        )}
+
+        {bookingCode && (
+          <div className="p-2.5 rounded-xl bg-[#F5C542]/10 border border-[#F5C542]/30 text-xs flex items-center justify-between text-[#F5C542]">
+            <span>Código copiado:</span>
+            <strong className="font-mono">{bookingCode}</strong>
           </div>
         )}
 
@@ -205,16 +285,45 @@ export function BetSlipPanel() {
 
       {selections.length > 0 && (
         <div className="p-4 border-t border-white/10 bg-[#090B10]/70 space-y-3">
-          {hasMultiBoost && (
-            <div className="px-3 py-2 rounded-xl bg-[#20C997]/10 border border-[#20C997]/30 flex items-center gap-2 text-[11px] font-bold text-[#20C997]">
-              <Zap className="w-3.5 h-3.5 shrink-0" />
-              <span>Múltipla Turbinada (3+ seleções)</span>
+          {bonusRate > 0 && (
+            <div className="px-3 py-2 rounded-xl bg-[#20C997]/10 border border-[#20C997]/30 flex items-center justify-between text-[11px] font-bold text-[#20C997]">
+              <span className="inline-flex items-center gap-1.5">
+                <Zap className="w-3.5 h-3.5 shrink-0" />
+                Bônus Múltipla +{Math.round(bonusRate * 100)}%
+              </span>
+              <span className="font-mono">+{formatBRL(bonusCents)}</span>
+            </div>
+          )}
+
+          {ticketType === "system" && systemCombos.length > 0 && (
+            <div className="px-3 py-2 rounded-xl bg-[#F5C542]/10 border border-[#F5C542]/30 text-[11px] text-[#F5C542] flex justify-between">
+              <span>{systemCombos.length} combinações (Duplas)</span>
+              <span className="font-mono">{formatBRL(Math.round(stakeCents / systemCombos.length))}/aposta</span>
             </div>
           )}
 
           <div>
-            <label className="block text-[11px] text-[#929BAA] mb-1">Valor da aposta (R$)</label>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-[11px] text-[#929BAA]">Valor da aposta (R$)</label>
+              <div className="flex gap-1">
+                {[
+                  { label: "2%", pct: 0.02 },
+                  { label: "5%", pct: 0.05 },
+                  { label: "10%", pct: 0.1 },
+                ].map((b) => (
+                  <button
+                    key={b.label}
+                    type="button"
+                    onClick={() => applyBankrollPct(b.pct)}
+                    className="px-1.5 py-0.5 rounded bg-[#1B2430] hover:bg-[#253040] text-[10px] font-mono text-[#20C997] cursor-pointer"
+                  >
+                    {b.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
               <input
                 type="number"
                 min={1}
@@ -228,7 +337,7 @@ export function BetSlipPanel() {
                   key={preset}
                   type="button"
                   onClick={() => setStakeReais(String(preset))}
-                  className="px-2.5 py-2 rounded-lg bg-[#1B2430] hover:bg-[#253040] text-xs font-mono text-[#929BAA] hover:text-white transition cursor-pointer"
+                  className="px-2 py-2 rounded-lg bg-[#1B2430] hover:bg-[#253040] text-xs font-mono text-[#929BAA] hover:text-white transition cursor-pointer"
                 >
                   +{preset}
                 </button>
@@ -251,20 +360,28 @@ export function BetSlipPanel() {
               <span>Odd Total ({impliedProb}% prob.)</span>
               <span className="font-mono font-bold text-[#F5C542]">{formatOdds(totalOdds)}</span>
             </div>
+            <div className="flex justify-between text-[#929BAA]">
+              <span>Lucro Líquido Est.</span>
+              <span className="font-mono text-white">{formatBRL(netProfitCents)}</span>
+            </div>
             <div className="flex justify-between text-white font-semibold text-sm">
               <span>Retorno Potencial</span>
-              <span className="font-mono text-[#20C997]">{formatBRL(potentialReturnCents)}</span>
+              <span className="font-mono text-[#20C997]">{formatBRL(effectiveReturnCents)}</span>
             </div>
           </div>
 
           <div className="flex gap-2">
             <button
               type="button"
-              disabled={submitting || stakeCents < 100}
-              onClick={handleSubmitDemoBet}
+              disabled={submitting || stakeCents < 100 || insufficientBalance}
+              onClick={handleSubmitBet}
               className="flex-1 py-2.5 rounded-xl bg-[#F5C542] hover:bg-[#f7cf5d] disabled:opacity-50 text-[#090B10] font-extrabold text-sm tracking-wide transition cursor-pointer shadow-lg shadow-[#F5C542]/15"
             >
-              {submitting ? "Registrando..." : "APOSTAR AGORA"}
+              {insufficientBalance
+                ? "SALDO INSUFICIENTE"
+                : submitting
+                ? "Registrando..."
+                : "APOSTAR AGORA"}
             </button>
             <button
               type="button"

@@ -20,7 +20,7 @@ import { recordAuditLog } from "@/lib/security/audit";
 const placeBetSchema = z.object({
   idempotencyKey: z.string().min(8).max(128),
   mode: z.enum(["demo", "real"]).default("demo"),
-  ticketType: z.enum(["single", "multiple"]),
+  ticketType: z.enum(["single", "multiple", "system"]),
   stakeCents: z.number().int().min(100).max(500_000),
   acceptOddsChange: z.boolean().optional(),
   selections: z
@@ -250,7 +250,7 @@ export async function POST(req: NextRequest) {
       .insert({
         user_id: actor.userId,
         idempotency_key: parsed.data.idempotencyKey,
-        ticket_type: parsed.data.ticketType,
+        ticket_type: parsed.data.ticketType === "system" ? "multiple" : parsed.data.ticketType,
         stake_cents: parsed.data.stakeCents,
         total_odds: totalOdds,
         potential_return_cents: resolvedReturnCents,
