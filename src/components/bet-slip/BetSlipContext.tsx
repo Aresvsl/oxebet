@@ -35,6 +35,8 @@ interface BetSlipContextValue {
   toggleFavorite: (matchId: string) => void;
   mobileSlipOpen: boolean;
   setMobileSlipOpen: (open: boolean) => void;
+  hideBalance: boolean;
+  toggleHideBalance: () => void;
 }
 
 const BetSlipContext = createContext<BetSlipContextValue | null>(null);
@@ -46,6 +48,7 @@ export function BetSlipProvider({ children }: { children: React.ReactNode }) {
   const [demoBalanceCents, setDemoBalanceCents] = useState<number>(100_000);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [mobileSlipOpen, setMobileSlipOpen] = useState(false);
+  const [hideBalance, setHideBalance] = useState(false);
 
   const refreshWallet = useCallback(async () => {
     try {
@@ -94,6 +97,9 @@ export function BetSlipProvider({ children }: { children: React.ReactNode }) {
           setSelections(parsed);
           if (parsed.length > 1) setTicketType("multiple");
         }
+      }
+      if (localStorage.getItem("oxebet_hide_balance") === "1") {
+        setHideBalance(true);
       }
     } catch {
       // ignore
@@ -164,6 +170,18 @@ export function BetSlipProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const toggleHideBalance = useCallback(() => {
+    setHideBalance((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("oxebet_hide_balance", next ? "1" : "0");
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
   const totalOdds = useMemo(() => {
     if (selections.length === 0) return 0;
     if (ticketType === "single") {
@@ -205,6 +223,8 @@ export function BetSlipProvider({ children }: { children: React.ReactNode }) {
         toggleFavorite,
         mobileSlipOpen,
         setMobileSlipOpen,
+        hideBalance,
+        toggleHideBalance,
       }}
     >
       {children}

@@ -22,6 +22,7 @@ function TeamCrest({ shortName, color }: { shortName: string; color: string }) {
 export function MatchCard({ match }: { match: MatchDTO }) {
   const { toggleSelection, isSelected, favorites, toggleFavorite } = useBetSlip();
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [pollVote, setPollVote] = useState<string | null>(null);
 
   const isFav = favorites.includes(match.id);
   const primaryMarket = match.markets[0];
@@ -236,6 +237,32 @@ export function MatchCard({ match }: { match: MatchDTO }) {
                 </div>
               </div>
             ))}
+
+            {/* Community Poll */}
+            <div className="rounded-xl bg-[#111722] border border-white/10 p-3.5 space-y-2">
+              <p className="text-xs font-bold text-white">Enquete da Torcida — Quem vence?</p>
+              <div className="grid grid-cols-3 gap-2 text-xs">
+                {[match.homeTeam.shortName, "Empate", match.awayTeam.shortName].map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setPollVote(opt)}
+                    className={`py-1.5 rounded-lg border font-bold cursor-pointer transition ${
+                      pollVote === opt
+                        ? "bg-[#F5C542] border-[#F5C542] text-[#090B10]"
+                        : "bg-[#1B2430] border-white/10 text-white hover:border-[#F5C542]/40"
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+              {pollVote && (
+                <p className="text-[11px] text-[#20C997]">
+                  Voto registrado em <strong>{pollVote}</strong>!
+                </p>
+              )}
+            </div>
           </div>
         </div>
       )}

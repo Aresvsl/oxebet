@@ -1,17 +1,33 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { History, CheckCircle2, XCircle, Ban, Banknote, Copy, Check } from "lucide-react";
+import { History, CheckCircle2, XCircle, Ban, Banknote, Copy, Check, RotateCcw } from "lucide-react";
 import type { BetTicketDTO } from "@/modules/betting-engine/types";
 import { formatBRL, formatOdds } from "@/lib/security/sanitize";
 import { Badge } from "@/components/ui/Badge";
-import { useBetSlip } from "@/components/bet-slip/BetSlipContext";
+import { useBetSlip, type SlipSelection } from "@/components/bet-slip/BetSlipContext";
 
 export default function HistoryPage() {
   const [tickets, setTickets] = useState<BetTicketDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const { refreshWallet } = useBetSlip();
+  const { refreshWallet, setAllSelections, setMobileSlipOpen } = useBetSlip();
+
+  function rebet(t: BetTicketDTO) {
+    const mapped: SlipSelection[] = t.selections.map((s) => ({
+      matchId: s.matchId,
+      marketId: s.marketId,
+      selectionId: s.selectionId,
+      matchTitle: s.matchTitle,
+      marketName: s.marketName,
+      selectionLabel: s.selectionLabel,
+      odds: s.oddsAtPlacement,
+      marketVersion: s.marketVersion ?? 1,
+      isDemoData: false,
+    }));
+    setAllSelections(mapped);
+    setMobileSlipOpen(true);
+  }
 
   const loadTickets = useCallback(async () => {
     setLoading(true);
@@ -117,6 +133,13 @@ export default function HistoryPage() {
                     </Badge>
                   </div>
                   <span className="text-xs text-[#929BAA] flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => rebet(t)}
+                      className="inline-flex items-center gap-1 text-[11px] text-[#20C997] hover:underline cursor-pointer print:hidden"
+                    >
+                      <RotateCcw className="w-3 h-3" /> Reapostar
+                    </button>
                     <button
                       type="button"
                       onClick={() => window.print()}

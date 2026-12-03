@@ -11,6 +11,8 @@ import {
   Ticket,
   LogOut,
   UserCircle,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { OxebetLogo } from "@/components/brand/OxebetLogo";
 import { useBetSlip } from "@/components/bet-slip/BetSlipContext";
@@ -19,7 +21,14 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export function Header() {
   const router = useRouter();
-  const { demoBalanceCents, grantDemoCredits, selections, setMobileSlipOpen } = useBetSlip();
+  const {
+    demoBalanceCents,
+    grantDemoCredits,
+    selections,
+    setMobileSlipOpen,
+    hideBalance,
+    toggleHideBalance,
+  } = useBetSlip();
   const [authInfo, setAuthInfo] = useState<{
     authenticated: boolean;
     isAdmin: boolean;
@@ -78,9 +87,17 @@ export function Header() {
               Saldo
             </span>
             <span className="text-[11px] sm:text-xs font-mono font-bold text-[#20C997] whitespace-nowrap">
-              {formatBRL(demoBalanceCents)}
+              {hideBalance ? "R$ •••••" : formatBRL(demoBalanceCents)}
             </span>
           </div>
+          <button
+            type="button"
+            onClick={toggleHideBalance}
+            title={hideBalance ? "Mostrar saldo" : "Ocultar saldo"}
+            className="p-1 rounded-lg text-[#929BAA] hover:text-white transition cursor-pointer"
+          >
+            {hideBalance ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+          </button>
           <button
             type="button"
             onClick={grantDemoCredits}

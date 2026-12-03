@@ -292,6 +292,29 @@ export default function AccountPage() {
         </div>
       </div>
 
+      {/* Indique e Ganhe */}
+      <div className="oxe-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-bold text-white">Indique e Ganhe (Programa de Parceiros)</h2>
+          <p className="text-xs text-[#929BAA]">
+            Compartilhe seu link exclusivo de convite com amigos.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            const url = `${window.location.origin}/auth/cadastro?ref=${encodeURIComponent(
+              displayName || fullName.split(" ")[0] || "OXEBET"
+            )}`;
+            navigator.clipboard?.writeText(url).catch(() => {});
+            setProfileMsg("Link de indicação copiado!");
+          }}
+          className="px-4 py-2 rounded-xl bg-[#F5C542]/15 border border-[#F5C542]/30 text-xs font-extrabold text-[#F5C542] hover:bg-[#F5C542]/25 cursor-pointer"
+        >
+          Copiar Link de Convite
+        </button>
+      </div>
+
       {/* Profile Editing & Password Management */}
       {authUser.authenticated && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
