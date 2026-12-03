@@ -121,7 +121,7 @@ export default function AccountPage() {
       body: JSON.stringify({ fullName, displayName, phone, marketingConsent }),
     });
     const d = await res.json();
-    setProfileMsg(res.ok ? "Dados cadastrais salvos no Supabase." : d.error || "Erro ao salvar.");
+    setProfileMsg(res.ok ? "Dados cadastrais salvos com sucesso." : d.error || "Erro ao salvar.");
   }
 
   async function handleRequestKyc() {
@@ -372,7 +372,7 @@ export default function AccountPage() {
             <Badge variant="danger">BLOQUEADA</Badge>
           </div>
           <p className="text-xs text-[#929BAA] leading-relaxed">
-            A carteira de partidas dobradas em BRL real e os adaptadores PIX permanecem bloqueados (<code className="font-mono">REAL_MONEY_ENABLED=false</code>) até autorização regulatória aplicável.
+            Os depósitos e saques via PIX em BRL real permanecem bloqueados até a conclusão da habilitação regulatória aplicável.
           </p>
           <button
             type="button"
@@ -435,7 +435,7 @@ export default function AccountPage() {
               <span className="font-semibold text-white">Sessão Atual (Web/PWA)</span>
               <Badge variant="success">Ativa</Badge>
             </div>
-            <p className="text-[#929BAA]">Controle de sessão e revogação via Supabase Auth.</p>
+            <p className="text-[#929BAA]">Gerenciamento ativo de dispositivos e encerramento remoto de sessões.</p>
           </div>
           {authUser.authenticated && (
             <button

@@ -10,13 +10,13 @@ const SLIDES = [
     badge: "OXEBET • ARQUITETURA PROPRIETÁRIA",
     titlePrefix: "SUA JOGADA.",
     titleAccent: "SUA EMOÇÃO.",
-    desc: "Cotações em tempo real via The Odds API, bilhetes simples e múltiplos instantâneos e controle total de risco.",
+    desc: "Cotações atualizadas em tempo real, bilhetes simples, múltiplos e sistema com controle completo.",
   },
   {
-    badge: "TEMPO REAL • THE ODDS API",
+    badge: "MERCADOS AO VIVO & PRÉ-JOGO",
     titlePrefix: "ODDS REAIS.",
     titleAccent: "DECISÃO RÁPIDA.",
-    desc: "Compare mercados pré-jogo e ao vivo com validação automática de versão e histórico auditável de cotações.",
+    desc: "Acompanhe probabilidades implícitas, bônus em múltiplas e encerramento antecipado com Cash Out.",
   },
 ];
 
