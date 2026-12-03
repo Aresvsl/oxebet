@@ -10,11 +10,23 @@ import { formatOdds } from "@/lib/security/sanitize";
 
 function TeamCrest({ shortName, color }: { shortName: string; color: string }) {
   return (
-    <div
-      className="w-7 h-7 rounded-lg flex items-center justify-center text-[10px] font-extrabold border border-white/15 shrink-0"
-      style={{ backgroundColor: `${color}20`, color }}
-    >
-      {shortName}
+    <div className="relative w-8 h-8 shrink-0 flex items-center justify-center">
+      <svg viewBox="0 0 32 32" className="w-8 h-8 drop-shadow-sm" aria-hidden="true">
+        <path
+          d="M16 2L28 6.5V15.5C28 22.8 22.8 28.2 16 30C9.2 28.2 4 22.8 4 15.5V6.5L16 2Z"
+          fill={`${color}24`}
+          stroke={color}
+          strokeOpacity="0.7"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span
+        className="absolute inset-0 flex items-center justify-center text-[9px] font-extrabold tracking-tight"
+        style={{ color }}
+      >
+        {shortName}
+      </span>
     </div>
   );
 }
