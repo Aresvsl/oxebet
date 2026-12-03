@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense } from "react";
+import React, { Suspense, useEffect } from "react";
 import { X } from "lucide-react";
 import { Header } from "./Header";
 import { Sidebar } from "./Sidebar";
@@ -11,6 +11,12 @@ import { useBetSlip } from "@/components/bet-slip/BetSlipContext";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { mobileSlipOpen, setMobileSlipOpen } = useBetSlip();
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+  }, []);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#090B10] text-white">

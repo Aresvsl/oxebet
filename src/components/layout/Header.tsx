@@ -2,23 +2,54 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bell, PlusCircle, ShieldCheck, User, Ticket } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  Bell,
+  PlusCircle,
+  ShieldCheck,
+  User,
+  Ticket,
+  LogOut,
+  UserCircle,
+} from "lucide-react";
 import { OxebetLogo } from "@/components/brand/OxebetLogo";
 import { useBetSlip } from "@/components/bet-slip/BetSlipContext";
 import { formatBRL } from "@/lib/security/sanitize";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export function Header() {
+  const router = useRouter();
   const { demoBalanceCents, grantDemoCredits, selections, setMobileSlipOpen } = useBetSlip();
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [authInfo, setAuthInfo] = useState<{
+    authenticated: boolean;
+    isAdmin: boolean;
+    email?: string;
+  }>({ authenticated: false, isAdmin: false });
 
   useEffect(() => {
     fetch("/api/auth/me", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d?.isAdmin) setIsAdmin(true);
+        if (d) {
+          setAuthInfo({
+            authenticated: Boolean(d.authenticated),
+            isAdmin: Boolean(d.isAdmin),
+            email: d.email,
+          });
+        }
       })
       .catch(() => {});
   }, []);
+
+  async function handleSignOut() {
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+    setAuthInfo({ authenticated: false, isAdmin: false });
+    router.push("/");
+    router.refresh();
+  }
 
   return (
     <header className="sticky top-0 z-40 h-16 bg-[#090B10]/95 backdrop-blur-md border-b border-white/10 px-4 lg:px-6 flex items-center justify-between gap-4">
@@ -30,7 +61,7 @@ export function Header() {
 
       <div className="flex items-center gap-2.5">
         {/* Wallet Pill */}
-        <div className="hidden sm:flex items-center gap-2 bg-[#111722] border border-white/10 rounded-xl px-3 py-1.5">
+        <div className="hidden sm:flex items-center gap-2 bg-[#111722] border border-white/10 rounded-xl px-3 py-1.5 shadow-inner">
           <div className="text-right leading-tight">
             <span className="block text-[9px] uppercase tracking-wider text-[#929BAA]">
               Saldo
@@ -72,30 +103,52 @@ export function Header() {
           <Bell className="w-4 h-4" />
         </Link>
 
-        {isAdmin && (
+        {authInfo.isAdmin && (
           <Link
             href="/admin"
-            className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#111722] border border-white/10 hover:border-[#F5C542]/40 text-xs font-semibold text-[#929BAA] hover:text-white transition"
+            className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F5C542]/15 border border-[#F5C542]/40 hover:bg-[#F5C542]/25 text-xs font-bold text-[#F5C542] transition"
           >
-            <ShieldCheck className="w-4 h-4 text-[#F5C542]" />
+            <ShieldCheck className="w-4 h-4" />
             Admin
           </Link>
         )}
 
-        <Link
-          href="/auth/login"
-          className="px-3.5 py-2 rounded-xl bg-[#1B2430] hover:bg-[#253141] text-xs font-semibold text-white transition"
-        >
-          Entrar
-        </Link>
+        {authInfo.authenticated ? (
+          <div className="flex items-center gap-2">
+            <Link
+              href="/conta"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1B2430] border border-white/10 hover:border-[#F5C542]/40 text-xs font-semibold text-white transition"
+            >
+              <UserCircle className="w-4 h-4 text-[#20C997]" />
+              <span className="max-w-[120px] truncate">{authInfo.email ?? "Minha Conta"}</span>
+            </Link>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              title="Sair da conta"
+              className="p-2 rounded-xl bg-[#1B2430] hover:bg-[#EF4444]/20 border border-white/10 hover:border-[#EF4444]/40 text-[#929BAA] hover:text-[#EF4444] transition cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        ) : (
+          <>
+            <Link
+              href="/auth/login"
+              className="px-3.5 py-2 rounded-xl bg-[#1B2430] hover:bg-[#253141] text-xs font-semibold text-white transition"
+            >
+              Entrar
+            </Link>
 
-        <Link
-          href="/auth/cadastro"
-          className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F5C542] hover:bg-[#f7cf5d] text-[#090B10] text-xs font-extrabold transition"
-        >
-          <User className="w-3.5 h-3.5" />
-          Cadastrar
-        </Link>
+            <Link
+              href="/auth/cadastro"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F5C542] hover:bg-[#f7cf5d] text-[#090B10] text-xs font-extrabold transition"
+            >
+              <User className="w-3.5 h-3.5" />
+              Cadastrar
+            </Link>
+          </>
+        )}
       </div>
     </header>
   );

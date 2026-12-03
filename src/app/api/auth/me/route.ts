@@ -22,6 +22,7 @@ export async function GET() {
   return NextResponse.json({
     authenticated: true,
     userId: actor.userId,
+    email: actor.email,
     isAdmin,
     roles: actor.roles,
   });

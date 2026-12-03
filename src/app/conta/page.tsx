@@ -13,6 +13,8 @@ import {
 import { useBetSlip } from "@/components/bet-slip/BetSlipContext";
 import { formatBRL } from "@/lib/security/sanitize";
 import { Badge } from "@/components/ui/Badge";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { useRouter } from "next/navigation";
 
 interface DemoTx {
   id: string;
@@ -23,23 +25,46 @@ interface DemoTx {
 }
 
 export default function AccountPage() {
+  const router = useRouter();
   const { demoBalanceCents, grantDemoCredits, refreshWallet } = useBetSlip();
   const [transactions, setTransactions] = useState<DemoTx[]>([]);
   const [pixFeedback, setPixFeedback] = useState<string | null>(null);
   const [dailyLimitReais, setDailyLimitReais] = useState("500");
   const [rgSaved, setRgSaved] = useState(false);
+  const [authUser, setAuthUser] = useState<{ authenticated: boolean; email?: string; roles: string[] }>({
+    authenticated: false,
+    roles: [],
+  });
 
   useEffect(() => {
     async function load() {
       await refreshWallet();
-      const res = await fetch("/api/wallet", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
+      const [walletRes, meRes] = await Promise.all([
+        fetch("/api/wallet", { cache: "no-store" }),
+        fetch("/api/auth/me", { cache: "no-store" }),
+      ]);
+      if (walletRes.ok) {
+        const data = await walletRes.json();
         setTransactions(data.demoTransactions ?? []);
+      }
+      if (meRes.ok) {
+        const me = await meRes.json();
+        setAuthUser({
+          authenticated: Boolean(me.authenticated),
+          email: me.email,
+          roles: me.roles ?? [],
+        });
       }
     }
     void load();
   }, [refreshWallet]);
+
+  async function handleSignOut() {
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) await supabase.auth.signOut();
+    router.push("/");
+    router.refresh();
+  }
 
   async function testRealDepositGate() {
     setPixFeedback(null);
@@ -70,16 +95,31 @@ export default function AccountPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <div className="p-2.5 rounded-xl bg-[#F5C542]/15 border border-[#F5C542]/30">
-          <UserCircle className="w-5 h-5 text-[#F5C542]" />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-[#F5C542]/15 border border-[#F5C542]/30">
+            <UserCircle className="w-5 h-5 text-[#F5C542]" />
+          </div>
+          <div>
+            <h1 className="text-xl font-extrabold text-white">
+              {authUser.authenticated ? authUser.email : "Minha Conta & Carteiras"}
+            </h1>
+            <p className="text-xs text-[#929BAA]">
+              {authUser.authenticated
+                ? `Sessão autenticada • Papéis: ${authUser.roles.join(", ")}`
+                : "Perfil, KYC, sessões conectadas, carteira e jogo responsável."}
+            </p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-xl font-extrabold text-white">Minha Conta & Carteiras</h1>
-          <p className="text-xs text-[#929BAA]">
-            Perfil, KYC, sessões conectadas, carteira demonstrativa e jogo responsável.
-          </p>
-        </div>
+        {authUser.authenticated && (
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="px-4 py-2 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/30 text-xs font-bold text-[#EF4444] hover:bg-[#EF4444]/25 cursor-pointer transition"
+          >
+            Encerrar Sessão
+          </button>
+        )}
       </div>
 
       {/* Wallets Grid: Strictly separated Demo vs Real */}
