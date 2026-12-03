@@ -29,12 +29,34 @@ interface OddsApiEvent {
   bookmakers: OddsApiBookmaker[];
 }
 
-const SPORT_KEY_MAP: Record<string, { slug: MatchDTO["sportSlug"]; name: string; apiKey: string }> = {
-  all: { slug: "futebol", name: "Destaques", apiKey: "upcoming" },
-  futebol: { slug: "futebol", name: "Futebol", apiKey: "soccer_brazil_campeonato" },
-  basquete: { slug: "basquete", name: "Basquete", apiKey: "basketball_nba" },
-  tenis: { slug: "tenis", name: "Tênis", apiKey: "tennis_atp_french_open" },
+const SPORT_CANDIDATES: Record<string, string[]> = {
+  all: ["upcoming"],
+  futebol: [
+    "soccer_brazil_campeonato",
+    "soccer_epl",
+    "soccer_spain_la_liga",
+    "soccer_argentina_primera_division",
+  ],
+  basquete: ["basketball_nba", "basketball_euroleague"],
+  tenis: ["upcoming"],
+  volei: ["upcoming"],
+  esports: ["upcoming"],
 };
+
+function resolveSportMeta(sportKey: string): {
+  slug: MatchDTO["sportSlug"];
+  name: string;
+} {
+  if (sportKey.startsWith("soccer_")) return { slug: "futebol", name: "Futebol" };
+  if (sportKey.startsWith("basketball_")) return { slug: "basquete", name: "Basquete" };
+  if (sportKey.startsWith("tennis_")) return { slug: "tenis", name: "Tênis" };
+  if (sportKey.startsWith("volleyball_")) return { slug: "volei", name: "Vôlei" };
+  if (sportKey.startsWith("esports_")) return { slug: "esports", name: "eSports" };
+  return { slug: "futebol", name: "Esportes" };
+}
+
+const cache = new Map<string, { data: MatchDTO[]; expiresAt: number }>();
+const CACHE_TTL_MS = 120_000; // 2 min cache to protect API quota
 
 export class TheOddsApiAdapter implements SportsDataAdapter {
   readonly providerKey = "the_odds_api";
@@ -45,29 +67,55 @@ export class TheOddsApiAdapter implements SportsDataAdapter {
     private readonly baseUrl: string = "https://api.the-odds-api.com/v4"
   ) {}
 
-  async fetchMatches(sportSlug: string = "futebol"): Promise<MatchDTO[]> {
-    const mapped = SPORT_KEY_MAP[sportSlug] ?? SPORT_KEY_MAP.futebol;
-    const url = `${this.baseUrl}/sports/${mapped.apiKey}/odds/?apiKey=${this.apiKey}&regions=eu&markets=h2h`;
-
-    const res = await fetch(url, { next: { revalidate: 60 } });
+  private async fetchSportKey(apiKeySlug: string): Promise<OddsApiEvent[]> {
+    const url = `${this.baseUrl}/sports/${apiKeySlug}/odds/?apiKey=${this.apiKey}&regions=eu&markets=h2h`;
+    const res = await fetch(url, { next: { revalidate: 120 } });
     if (!res.ok) {
-      throw new Error(`TheOddsApi error ${res.status}: ${res.statusText}`);
+      return [];
+    }
+    return (await res.json()) as OddsApiEvent[];
+  }
+
+  async fetchMatches(sportSlug: string = "all"): Promise<MatchDTO[]> {
+    const cached = cache.get(sportSlug);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data;
     }
 
-    const events = (await res.json()) as OddsApiEvent[];
-    const now = new Date().toISOString();
+    const candidates = SPORT_CANDIDATES[sportSlug] ?? SPORT_CANDIDATES.all;
+    let events: OddsApiEvent[] = [];
 
-    return events.slice(0, 12).map((ev) => {
+    for (const candidate of candidates) {
+      const fetched = await this.fetchSportKey(candidate);
+      if (fetched.length > 0) {
+        events = [...events, ...fetched];
+        if (events.length >= 12) break;
+      }
+    }
+
+    // For tenis/volei/esports when using "upcoming", filter if any exist
+    if (["tenis", "volei", "esports"].includes(sportSlug)) {
+      const prefixMap: Record<string, string> = {
+        tenis: "tennis_",
+        volei: "volleyball_",
+        esports: "esports_",
+      };
+      events = events.filter((e) => e.sport_key.startsWith(prefixMap[sportSlug]));
+    }
+
+    const now = new Date().toISOString();
+    const mapped = events.slice(0, 14).map((ev) => {
       const bookmaker = ev.bookmakers[0];
       const h2h = bookmaker?.markets.find((m) => m.key === "h2h");
       const startsMs = new Date(ev.commence_time).getTime();
       const isLive = startsMs <= Date.now();
+      const meta = resolveSportMeta(ev.sport_key);
 
       return {
         id: `toa-${ev.id}`,
         externalEventId: ev.id,
-        sportSlug: mapped.slug,
-        sportName: mapped.name,
+        sportSlug: meta.slug,
+        sportName: meta.name,
         leagueName: ev.sport_title,
         leagueCountry: "Internacional",
         homeTeam: {
@@ -83,7 +131,7 @@ export class TheOddsApiAdapter implements SportsDataAdapter {
           badgeColor: "#20C997",
         },
         startsAt: ev.commence_time,
-        status: isLive ? "live" : "scheduled",
+        status: isLive ? ("live" as const) : ("scheduled" as const),
         homeScore: 0,
         awayScore: 0,
         isDemoData: false,
@@ -95,11 +143,16 @@ export class TheOddsApiAdapter implements SportsDataAdapter {
                 id: `mkt-${ev.id}-h2h`,
                 marketKey: "h2h",
                 name: "Resultado Final",
-                status: "open",
+                status: "open" as const,
                 version: 1,
                 selections: h2h.outcomes.map((o, idx) => ({
                   id: `sel-${ev.id}-h2h-${idx}`,
-                  selectionKey: o.name === ev.home_team ? "home" : o.name === ev.away_team ? "away" : "draw",
+                  selectionKey:
+                    o.name === ev.home_team
+                      ? "home"
+                      : o.name === ev.away_team
+                      ? "away"
+                      : "draw",
                   label: o.name === "Draw" ? "Empate" : o.name,
                   odds: Number(o.price.toFixed(2)),
                   isSuspended: false,
@@ -111,6 +164,9 @@ export class TheOddsApiAdapter implements SportsDataAdapter {
           : [],
       };
     });
+
+    cache.set(sportSlug, { data: mapped, expiresAt: Date.now() + CACHE_TTL_MS });
+    return mapped;
   }
 
   async healthCheck() {
