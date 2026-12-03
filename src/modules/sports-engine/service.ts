@@ -1,6 +1,7 @@
 import type { MatchDTO, SyncResult } from "./types";
 import type { SportsDataAdapter } from "./adapters/base.adapter";
 import { TheOddsApiAdapter } from "./adapters/the-odds-api.adapter";
+import { ApiFootballAdapter } from "./adapters/api-football.adapter";
 import { DemoFeedAdapter } from "./adapters/demo-feed.adapter";
 import { OddsEngine } from "@/modules/odds-engine/service";
 
@@ -12,6 +13,8 @@ export class SportsEngine {
   constructor(adapter?: SportsDataAdapter) {
     if (adapter) {
       this.adapter = adapter;
+    } else if (process.env.API_FOOTBALL_KEY) {
+      this.adapter = new ApiFootballAdapter(process.env.API_FOOTBALL_KEY);
     } else if (process.env.THE_ODDS_API_KEY) {
       this.adapter = new TheOddsApiAdapter(
         process.env.THE_ODDS_API_KEY,
