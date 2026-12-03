@@ -19,7 +19,7 @@ const jetbrains = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "OXEBET | SUA JOGADA. SUA EMOÇÃO.",
   description:
-    "Plataforma esportiva proprietária OXEBET. Esportes ao vivo, cotações, estatísticas e simulação segura em ambiente demonstrativo.",
+    "Plataforma esportiva proprietária OXEBET. Esportes ao vivo, cotações em tempo real, estatísticas e mercados completos.",
   manifest: "/manifest.json",
   icons: {
     icon: "/icons/oxebet-icon.svg",
