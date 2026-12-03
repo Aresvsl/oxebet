@@ -116,7 +116,14 @@ export default function HistoryPage() {
                       {t.status.toUpperCase()}
                     </Badge>
                   </div>
-                  <span className="text-xs text-[#929BAA]">
+                  <span className="text-xs text-[#929BAA] flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="text-[11px] text-[#F5C542] hover:underline cursor-pointer print:hidden"
+                    >
+                      Imprimir / PDF
+                    </button>
                     {new Date(t.createdAt).toLocaleString("pt-BR")}
                   </span>
                 </div>

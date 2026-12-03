@@ -185,6 +185,30 @@ export default function AdminDashboardPage() {
     }
   }
 
+  function exportSigapJson() {
+    if (!data) return;
+    const sigapPackage = {
+      schemaVersion: "SIGAP-READINESS-1.0",
+      generatedAt: new Date().toISOString(),
+      environment: data.environment,
+      regulatoryNotice: data.compliance.regulatoryAuthorizationNotice,
+      summary: {
+        totalUsers: data.kpis.totalUsers,
+        totalTickets: data.kpis.totalTickets,
+        totalStakedCents: data.kpis.totalStakedCents,
+      },
+      tickets: data.tickets,
+      riskLimits: data.risk.limits,
+    };
+    const blob = new Blob([JSON.stringify(sigapPackage, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `oxebet-sigap-${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   function exportAuditCsv() {
     if (!data) return;
     const header = "acao,entidade,data\n";
@@ -266,15 +290,25 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        <button
-          type="button"
-          disabled={syncing}
-          onClick={runAutoEngineCycle}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#F5C542] hover:bg-[#f7cf5d] disabled:opacity-50 text-[#090B10] text-xs font-extrabold cursor-pointer transition"
-        >
-          <Play className="w-3.5 h-3.5" />
-          {syncing ? "Sincronizando..." : "Executar Ciclo Auto Engine"}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={exportSigapJson}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1B2430] border border-white/15 hover:border-[#20C997]/40 text-white text-xs font-bold cursor-pointer transition"
+          >
+            <Download className="w-3.5 h-3.5 text-[#20C997]" />
+            Exportar SIGAP
+          </button>
+          <button
+            type="button"
+            disabled={syncing}
+            onClick={runAutoEngineCycle}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#F5C542] hover:bg-[#f7cf5d] disabled:opacity-50 text-[#090B10] text-xs font-extrabold cursor-pointer transition"
+          >
+            <Play className="w-3.5 h-3.5" />
+            {syncing ? "Sincronizando..." : "Executar Ciclo Auto Engine"}
+          </button>
+        </div>
       </div>
 
       {/* Navigation Tabs */}
@@ -347,6 +381,32 @@ export default function AdminDashboardPage() {
                 {data.compliance.sigapReportingReady ? "Pronto para Integração" : "Pendente"}
               </p>
               <p className="text-[11px] text-[#929BAA] mt-1">LGPD • KYC • AML</p>
+            </div>
+          </div>
+
+          {/* BI Distribution Bar */}
+          <div className="oxe-card rounded-2xl p-5 space-y-3">
+            <h2 className="font-bold text-sm text-white">BI Financeiro — Distribuição de Bilhetes</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              {[
+                { label: "Pendentes", count: data.tickets.filter((t) => t.status === "pending").length, color: "#F5C542" },
+                { label: "Ganhos", count: data.tickets.filter((t) => t.status === "won").length, color: "#20C997" },
+                { label: "Perdidos", count: data.tickets.filter((t) => t.status === "lost").length, color: "#EF4444" },
+                { label: "Cash Out / Anulados", count: data.tickets.filter((t) => t.status === "cancelled" || t.status === "void").length, color: "#929BAA" },
+              ].map((bar) => {
+                const pct = data.tickets.length > 0 ? Math.round((bar.count / data.tickets.length) * 100) : 0;
+                return (
+                  <div key={bar.label} className="rounded-xl bg-[#111722] border border-white/10 p-3 space-y-2">
+                    <div className="flex justify-between">
+                      <span className="text-[#929BAA]">{bar.label}</span>
+                      <span className="font-mono font-bold text-white">{bar.count} ({pct}%)</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+                      <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: bar.color }} />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 

@@ -39,6 +39,7 @@ const USER_NAV = [
   { href: "/favoritos", label: "Favoritos", icon: Star },
   { href: "/historico", label: "Histórico", icon: History },
   { href: "/ranking", label: "Ranking", icon: Award },
+  { href: "/comunidade", label: "Comunidade", icon: ShieldCheck },
   { href: "/promocoes", label: "Vantagens", icon: Gift },
   { href: "/calculadora", label: "Calculadora", icon: Calculator },
   { href: "/conta", label: "Minha conta", icon: UserCircle },

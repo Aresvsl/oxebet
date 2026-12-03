@@ -192,6 +192,32 @@ export default function AccountPage() {
     if (res.ok) setRgSaved(true);
   }
 
+  function exportLgpdJson() {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      user: authUser,
+      profile: { fullName, displayName, phone, kycStatus, marketingConsent },
+      stats,
+      transactions,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "oxebet-lgpd-dados.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const vipTier =
+    stats.stakedCents >= 500_000
+      ? { name: "DIAMANTE", color: "#38BDF8" }
+      : stats.stakedCents >= 200_000
+      ? { name: "OURO", color: "#F5C542" }
+      : stats.stakedCents >= 50_000
+      ? { name: "PRATA", color: "#E2E8F0" }
+      : { name: "BRONZE", color: "#CD7F32" };
+
   function exportCsv() {
     const header = "id,tipo,valor_brl,saldo_apos_brl,data\n";
     const rows = transactions
@@ -240,8 +266,14 @@ export default function AccountPage() {
         )}
       </div>
 
-      {/* Performance Summary */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      {/* Performance Summary + VIP & Referral */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        <div className="oxe-card rounded-2xl p-4">
+          <p className="text-[11px] text-[#929BAA]">Nível VIP</p>
+          <p className="text-xl font-extrabold mt-1" style={{ color: vipTier.color }}>
+            {vipTier.name}
+          </p>
+        </div>
         <div className="oxe-card rounded-2xl p-4">
           <p className="text-[11px] text-[#929BAA]">Total de Bilhetes</p>
           <p className="text-xl font-mono font-extrabold text-white mt-1">{stats.total}</p>
@@ -537,14 +569,24 @@ export default function AccountPage() {
         <div className="flex items-center justify-between">
           <h3 className="font-bold text-sm text-white">Extrato de Movimentações</h3>
           {transactions.length > 0 && (
-            <button
-              type="button"
-              onClick={exportCsv}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111722] border border-white/10 hover:border-[#F5C542]/40 text-xs font-semibold text-[#F5C542] cursor-pointer transition"
-            >
-              <Download className="w-3.5 h-3.5" />
-              Exportar CSV
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={exportLgpdJson}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111722] border border-white/10 hover:border-[#20C997]/40 text-xs font-semibold text-[#20C997] cursor-pointer transition"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Dados LGPD (JSON)
+              </button>
+              <button
+                type="button"
+                onClick={exportCsv}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111722] border border-white/10 hover:border-[#F5C542]/40 text-xs font-semibold text-[#F5C542] cursor-pointer transition"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Exportar CSV
+              </button>
+            </div>
           )}
         </div>
         {transactions.length === 0 ? (
