@@ -323,7 +323,7 @@ export default function AdminDashboardPage() {
               <p className="text-2xl font-mono font-extrabold text-[#20C997] mt-1">
                 {formatBRL(data.kpis.totalWalletBalanceCents ?? 0)}
               </p>
-              <p className="text-[11px] text-[#929BAA] mt-1">Liquidez consolidada (Demo)</p>
+              <p className="text-[11px] text-[#929BAA] mt-1">Liquidez consolidada em carteiras</p>
             </div>
             <div className="oxe-card rounded-2xl p-4">
               <p className="text-[11px] text-[#929BAA]">Partidas & Provedor</p>

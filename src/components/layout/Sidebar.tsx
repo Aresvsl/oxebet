@@ -11,6 +11,8 @@ import {
   UserCircle,
   ShieldCheck,
   Calculator,
+  Award,
+  Gift,
 } from "lucide-react";
 import { SportIcon } from "@/components/brand/SportIcons";
 
@@ -30,6 +32,8 @@ const SPORTS_NAV = [
 const USER_NAV = [
   { href: "/favoritos", label: "Favoritos", icon: Star },
   { href: "/historico", label: "Histórico", icon: History },
+  { href: "/ranking", label: "Ranking", icon: Award },
+  { href: "/promocoes", label: "Vantagens", icon: Gift },
   { href: "/calculadora", label: "Calculadora", icon: Calculator },
   { href: "/conta", label: "Minha conta", icon: UserCircle },
 ];

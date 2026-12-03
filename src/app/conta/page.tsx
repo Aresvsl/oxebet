@@ -32,6 +32,9 @@ export default function AccountPage() {
   const { demoBalanceCents, grantDemoCredits, refreshWallet } = useBetSlip();
   const [transactions, setTransactions] = useState<DemoTx[]>([]);
   const [pixFeedback, setPixFeedback] = useState<string | null>(null);
+  const [pixAmountReais, setPixAmountReais] = useState("50");
+  const [pixKeyType, setPixKeyType] = useState<"cpf" | "email" | "phone" | "evp">("cpf");
+  const [pixKey, setPixKey] = useState("");
   const [dailyLimitReais, setDailyLimitReais] = useState("500");
   const [rgSaved, setRgSaved] = useState(false);
   const [authUser, setAuthUser] = useState<{ authenticated: boolean; email?: string; roles: string[] }>({
@@ -151,19 +154,21 @@ export default function AccountPage() {
     }
   }
 
-  async function testRealDepositGate() {
+  async function handlePixAction(action: "deposit" | "withdrawal") {
     setPixFeedback(null);
+    const amountCents = Math.max(1000, Math.round((Number(pixAmountReais) || 50) * 100));
     const res = await fetch("/api/payments/pix", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        action: "deposit",
-        amountCents: 5000,
-        idempotencyKey: `pix-${Date.now()}`,
+        action,
+        amountCents,
+        idempotencyKey: `pix-${action}-${Date.now()}`,
+        ...(action === "withdrawal" ? { pixKeyType, pixKey } : {}),
       }),
     });
     const data = await res.json();
-    setPixFeedback(data.error || "Solicitação processada.");
+    setPixFeedback(data.error || "Solicitação PIX registrada.");
   }
 
   async function saveResponsibleGambling(e: React.FormEvent) {
@@ -343,9 +348,9 @@ export default function AccountPage() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Wallet className="w-4 h-4 text-[#20C997]" />
-              <h2 className="font-bold text-sm text-white">Carteira de Simulação</h2>
+              <h2 className="font-bold text-sm text-white">Carteira OXEBET</h2>
             </div>
-            <Badge variant="demo">BRL_DEMO</Badge>
+            <Badge variant="success">BRL</Badge>
           </div>
           <div>
             <p className="text-xs text-[#929BAA]">Saldo disponível</p>
@@ -363,26 +368,59 @@ export default function AccountPage() {
           </button>
         </div>
 
-        <div className="oxe-card rounded-2xl p-5 space-y-4 border-[#EF4444]/20">
+        <div className="oxe-card rounded-2xl p-5 space-y-3 border-[#F5C542]/20">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Lock className="w-4 h-4 text-[#EF4444]" />
-              <h2 className="font-bold text-sm text-white">Carteira Financeira Real (PIX)</h2>
+              <Lock className="w-4 h-4 text-[#F5C542]" />
+              <h2 className="font-bold text-sm text-white">Depósito & Saque via PIX</h2>
             </div>
-            <Badge variant="danger">BLOQUEADA</Badge>
+            <Badge variant="warning">SOMENTE PIX</Badge>
           </div>
-          <p className="text-xs text-[#929BAA] leading-relaxed">
-            Os depósitos e saques via PIX em BRL real permanecem bloqueados até a conclusão da habilitação regulatória aplicável.
-          </p>
-          <button
-            type="button"
-            onClick={testRealDepositGate}
-            className="px-4 py-2 rounded-xl bg-[#111722] border border-white/15 hover:border-[#EF4444]/40 text-xs font-semibold text-white cursor-pointer transition"
-          >
-            Testar Trava de Depósito PIX
-          </button>
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <input
+              type="number"
+              min={10}
+              value={pixAmountReais}
+              onChange={(e) => setPixAmountReais(e.target.value)}
+              placeholder="Valor (R$)"
+              className="bg-[#111722] border border-white/15 rounded-xl px-3 py-2 font-mono text-white"
+            />
+            <select
+              value={pixKeyType}
+              onChange={(e) => setPixKeyType(e.target.value as "cpf" | "email" | "phone" | "evp")}
+              className="bg-[#111722] border border-white/15 rounded-xl px-3 py-2 text-white"
+            >
+              <option value="cpf">Chave CPF</option>
+              <option value="email">Chave E-mail</option>
+              <option value="phone">Chave Telefone</option>
+              <option value="evp">Chave Aleatória</option>
+            </select>
+          </div>
+          <input
+            type="text"
+            value={pixKey}
+            onChange={(e) => setPixKey(e.target.value)}
+            placeholder="Sua chave PIX para saque"
+            className="w-full bg-[#111722] border border-white/15 rounded-xl px-3 py-2 text-xs text-white"
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => handlePixAction("deposit")}
+              className="py-2 rounded-xl bg-[#20C997] text-[#090B10] text-xs font-extrabold cursor-pointer"
+            >
+              Depositar PIX
+            </button>
+            <button
+              type="button"
+              onClick={() => handlePixAction("withdrawal")}
+              className="py-2 rounded-xl bg-[#1B2430] border border-white/15 text-xs font-bold text-white cursor-pointer"
+            >
+              Solicitar Saque PIX
+            </button>
+          </div>
           {pixFeedback && (
-            <p className="text-xs text-[#EF4444] bg-[#EF4444]/10 border border-[#EF4444]/30 rounded-lg p-2.5">
+            <p className="text-xs text-[#F5C542] bg-[#F5C542]/10 border border-[#F5C542]/30 rounded-lg p-2.5">
               {pixFeedback}
             </p>
           )}
