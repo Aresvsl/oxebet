@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Search, RefreshCw } from "lucide-react";
+import { Search, RefreshCw, Sparkles } from "lucide-react";
 import type { MatchDTO } from "@/modules/sports-engine/types";
 import { MatchCard } from "./MatchCard";
 import { DemoModeBanner } from "./DemoModeBanner";
 import { MatchCardSkeleton } from "@/components/ui/Skeleton";
 import { SportIcon } from "@/components/brand/SportIcons";
+import { useBetSlip } from "@/components/bet-slip/BetSlipContext";
 
 const SPORT_TABS = [
   { slug: "all", label: "Todos" },
@@ -26,8 +27,10 @@ export function SportsFeed({
   onlyLive?: boolean;
   onlyFavorites?: boolean;
 }) {
+  const { toggleSelection, clearSlip } = useBetSlip();
   const [sport, setSport] = useState(initialSport);
   const [search, setSearch] = useState("");
+  const [oddsFilter, setOddsFilter] = useState<"all" | "favorites_low" | "underdogs">("all");
   const [matches, setMatches] = useState<MatchDTO[]>([]);
   const [isDemoData, setIsDemoData] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -83,6 +86,39 @@ export function SportsFeed({
     );
   }
 
+  if (oddsFilter === "favorites_low") {
+    filteredMatches = filteredMatches.filter((m) =>
+      m.markets[0]?.selections.some((s) => s.odds <= 1.8)
+    );
+  } else if (oddsFilter === "underdogs") {
+    filteredMatches = filteredMatches.filter((m) =>
+      m.markets[0]?.selections.some((s) => s.odds >= 3.0)
+    );
+  }
+
+  function generateQuickMulti() {
+    const eligible = filteredMatches.filter((m) => m.markets[0]?.selections.length);
+    if (eligible.length === 0) return;
+    clearSlip();
+    for (const m of eligible.slice(0, 3)) {
+      const mkt = m.markets[0];
+      const best = [...mkt.selections].sort((a, b) => a.odds - b.odds)[0];
+      if (best) {
+        toggleSelection({
+          matchId: m.id,
+          marketId: mkt.id,
+          selectionId: best.id,
+          matchTitle: `${m.homeTeam.name} vs ${m.awayTeam.name}`,
+          marketName: mkt.name,
+          selectionLabel: best.label,
+          odds: best.odds,
+          marketVersion: mkt.version,
+          isDemoData: m.isDemoData,
+        });
+      }
+    }
+  }
+
   const liveMatches = filteredMatches.filter((m) => m.status === "live" || m.status === "halftime");
   const upcomingMatches = filteredMatches.filter((m) => m.status === "scheduled");
 
@@ -118,7 +154,25 @@ export function SportsFeed({
         )}
 
         <div className="flex items-center gap-2 shrink-0">
-          <div className="relative flex-1 sm:w-56">
+          <button
+            type="button"
+            onClick={generateQuickMulti}
+            className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F5C542]/15 border border-[#F5C542]/30 hover:bg-[#F5C542]/25 text-xs font-bold text-[#F5C542] transition cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            Múltipla 3x
+          </button>
+          <select
+            aria-label="Filtrar por faixa de odds"
+            value={oddsFilter}
+            onChange={(e) => setOddsFilter(e.target.value as "all" | "favorites_low" | "underdogs")}
+            className="bg-[#111722] border border-white/10 rounded-xl px-2.5 py-2 text-xs text-[#929BAA] focus:outline-none"
+          >
+            <option value="all">Todas Odds</option>
+            <option value="favorites_low">Favoritos (≤ 1.80)</option>
+            <option value="underdogs">Zebras (≥ 3.00)</option>
+          </select>
+          <div className="relative flex-1 sm:w-48">
             <Search className="w-3.5 h-3.5 text-[#929BAA] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"

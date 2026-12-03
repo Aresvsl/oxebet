@@ -105,6 +105,25 @@ export default function AccountPage() {
     if (res.ok) setRgSaved(true);
   }
 
+  function exportCsv() {
+    const header = "id,tipo,valor_brl,saldo_apos_brl,data\n";
+    const rows = transactions
+      .map(
+        (t) =>
+          `${t.id},${t.txType},${(t.amountCents / 100).toFixed(2)},${(
+            t.balanceAfterCents / 100
+          ).toFixed(2)},${t.createdAt}`
+      )
+      .join("\n");
+    const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "oxebet-extrato.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -280,7 +299,18 @@ export default function AccountPage() {
 
       {/* Demo Transactions */}
       <div className="oxe-card rounded-2xl p-5 space-y-3">
-        <h3 className="font-bold text-sm text-white">Extrato Demonstrativo</h3>
+        <div className="flex items-center justify-between">
+          <h3 className="font-bold text-sm text-white">Extrato de Movimentações</h3>
+          {transactions.length > 0 && (
+            <button
+              type="button"
+              onClick={exportCsv}
+              className="px-3 py-1.5 rounded-lg bg-[#111722] border border-white/10 hover:border-[#F5C542]/40 text-xs font-semibold text-[#F5C542] cursor-pointer transition"
+            >
+              Exportar CSV
+            </button>
+          )}
+        </div>
         {transactions.length === 0 ? (
           <p className="text-xs text-[#929BAA]">Nenhuma movimentação demonstrativa registrada ainda.</p>
         ) : (
