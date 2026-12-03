@@ -1,0 +1,18 @@
+{
+  "name": "OXEBET — SUA JOGADA. SUA EMOÇÃO.",
+  "short_name": "OXEBET",
+  "description": "Plataforma esportiva proprietária OXEBET com partidas ao vivo, cotações e ambiente demonstrativo.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090B10",
+  "theme_color": "#090B10",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icons/oxebet-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

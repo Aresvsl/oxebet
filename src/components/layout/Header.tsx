@@ -1,0 +1,102 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { Bell, PlusCircle, ShieldCheck, User, Ticket } from "lucide-react";
+import { OxebetLogo } from "@/components/brand/OxebetLogo";
+import { useBetSlip } from "@/components/bet-slip/BetSlipContext";
+import { formatBRL } from "@/lib/security/sanitize";
+
+export function Header() {
+  const { demoBalanceCents, grantDemoCredits, selections, setMobileSlipOpen } = useBetSlip();
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.isAdmin) setIsAdmin(true);
+      })
+      .catch(() => {});
+  }, []);
+
+  return (
+    <header className="sticky top-0 z-40 h-16 bg-[#090B10]/95 backdrop-blur-md border-b border-white/10 px-4 lg:px-6 flex items-center justify-between gap-4">
+      <div className="flex items-center gap-4">
+        <Link href="/" className="focus:outline-none">
+          <OxebetLogo />
+        </Link>
+      </div>
+
+      <div className="flex items-center gap-2.5">
+        {/* Wallet Pill */}
+        <div className="hidden sm:flex items-center gap-2 bg-[#111722] border border-white/10 rounded-xl px-3 py-1.5">
+          <div className="text-right leading-tight">
+            <span className="block text-[9px] uppercase tracking-wider text-[#929BAA]">
+              Saldo
+            </span>
+            <span className="text-xs font-mono font-bold text-[#20C997]">
+              {formatBRL(demoBalanceCents)}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={grantDemoCredits}
+            title="Adicionar saldo"
+            className="p-1 rounded-lg bg-[#F5C542]/15 text-[#F5C542] hover:bg-[#F5C542]/25 transition cursor-pointer"
+          >
+            <PlusCircle className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Mobile BetSlip trigger */}
+        <button
+          type="button"
+          onClick={() => setMobileSlipOpen(true)}
+          className="xl:hidden relative inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1B2430] border border-white/10 text-xs font-semibold text-white cursor-pointer"
+        >
+          <Ticket className="w-4 h-4 text-[#F5C542]" />
+          <span>Bilhete</span>
+          {selections.length > 0 && (
+            <span className="px-1.5 py-0.2 rounded-full bg-[#F5C542] text-[#090B10] text-[10px] font-bold">
+              {selections.length}
+            </span>
+          )}
+        </button>
+
+        <Link
+          href="/conta"
+          aria-label="Notificações e Conta"
+          className="p-2 rounded-xl bg-[#111722] border border-white/10 text-[#929BAA] hover:text-white transition"
+        >
+          <Bell className="w-4 h-4" />
+        </Link>
+
+        {isAdmin && (
+          <Link
+            href="/admin"
+            className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#111722] border border-white/10 hover:border-[#F5C542]/40 text-xs font-semibold text-[#929BAA] hover:text-white transition"
+          >
+            <ShieldCheck className="w-4 h-4 text-[#F5C542]" />
+            Admin
+          </Link>
+        )}
+
+        <Link
+          href="/auth/login"
+          className="px-3.5 py-2 rounded-xl bg-[#1B2430] hover:bg-[#253141] text-xs font-semibold text-white transition"
+        >
+          Entrar
+        </Link>
+
+        <Link
+          href="/auth/cadastro"
+          className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F5C542] hover:bg-[#f7cf5d] text-[#090B10] text-xs font-extrabold transition"
+        >
+          <User className="w-3.5 h-3.5" />
+          Cadastrar
+        </Link>
+      </div>
+    </header>
+  );
+}
