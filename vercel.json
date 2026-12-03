@@ -3,7 +3,7 @@
   "crons": [
     {
       "path": "/api/cron/auto-engine",
-      "schedule": "*/5 * * * *"
+      "schedule": "0 6 * * *"
     }
   ]
 }
