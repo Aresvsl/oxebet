@@ -30,6 +30,7 @@ interface OddsApiEvent {
 }
 
 const SPORT_KEY_MAP: Record<string, { slug: MatchDTO["sportSlug"]; name: string; apiKey: string }> = {
+  all: { slug: "futebol", name: "Destaques", apiKey: "upcoming" },
   futebol: { slug: "futebol", name: "Futebol", apiKey: "soccer_brazil_campeonato" },
   basquete: { slug: "basquete", name: "Basquete", apiKey: "basketball_nba" },
   tenis: { slug: "tenis", name: "Tênis", apiKey: "tennis_atp_french_open" },
