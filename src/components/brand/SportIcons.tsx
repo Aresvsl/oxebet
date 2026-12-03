@@ -51,6 +51,28 @@ export function SportIcon({ slug, className = "w-5 h-5" }: SportIconProps) {
           <circle cx="18" cy="13" r="1" fill="#F5C542" />
         </svg>
       );
+    case "mma":
+    case "boxe":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <path d="M7 9C7 6.5 9 5 12 5C15 5 17 6.5 17 9V13.5C17 16 15 18 12 18C9 18 7 16 7 13.5V9Z" stroke="currentColor" strokeWidth="1.8" />
+          <path d="M9.5 18V20.5H14.5V18" stroke="#F5C542" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+      );
+    case "nfl":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <ellipse cx="12" cy="12" rx="9" ry="5.5" transform="rotate(-35 12 12)" stroke="currentColor" strokeWidth="1.8" />
+          <path d="M9.5 14.5L14.5 9.5M11 11L13 13" stroke="#F5C542" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+      );
+    case "hoquei":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          <path d="M5 5L14 17H19" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="17" cy="13" r="2" fill="#F5C542" />
+        </svg>
+      );
     default:
       return (
         <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">

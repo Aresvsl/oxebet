@@ -19,6 +19,11 @@ export const SUPPORTED_SPORTS = [
   { slug: "tenis", name: "Tênis", apiKey: "tennis_atp_french_open" },
   { slug: "volei", name: "Vôlei", apiKey: "volleyball_superliga" },
   { slug: "esports", name: "eSports", apiKey: "esports_cs2" },
+  { slug: "mma", name: "MMA / UFC", apiKey: "mma_mixed_martial_arts" },
+  { slug: "boxe", name: "Boxe", apiKey: "boxing_boxing" },
+  { slug: "nfl", name: "Futebol Americano", apiKey: "americanfootball_nfl" },
+  { slug: "hoquei", name: "Hóquei (NHL)", apiKey: "icehockey_nhl" },
+  { slug: "handebol", name: "Handebol", apiKey: "handball_germany_bundesliga" },
 ] as const;
 
 export const ADMIN_ROLES = [

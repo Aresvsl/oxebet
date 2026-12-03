@@ -43,7 +43,17 @@ export interface MatchStatisticDTO {
 export interface MatchDTO {
   id: string;
   externalEventId: string;
-  sportSlug: "futebol" | "basquete" | "tenis" | "volei" | "esports";
+  sportSlug:
+    | "futebol"
+    | "basquete"
+    | "tenis"
+    | "volei"
+    | "esports"
+    | "mma"
+    | "boxe"
+    | "nfl"
+    | "hoquei"
+    | "handebol";
   sportName: string;
   leagueName: string;
   leagueCountry: string;

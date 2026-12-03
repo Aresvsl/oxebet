@@ -24,6 +24,11 @@ const MAIN_NAV = [
 const SPORTS_NAV = [
   { href: "/esportes/futebol", label: "Futebol", slug: "futebol" },
   { href: "/esportes/basquete", label: "Basquete", slug: "basquete" },
+  { href: "/esportes/mma", label: "MMA / UFC", slug: "mma" },
+  { href: "/esportes/boxe", label: "Boxe", slug: "boxe" },
+  { href: "/esportes/nfl", label: "NFL", slug: "nfl" },
+  { href: "/esportes/hoquei", label: "Hóquei (NHL)", slug: "hoquei" },
+  { href: "/esportes/handebol", label: "Handebol", slug: "handebol" },
   { href: "/esportes/tenis", label: "Tênis", slug: "tenis" },
   { href: "/esportes/volei", label: "Vôlei", slug: "volei" },
   { href: "/esportes/esports", label: "eSports", slug: "esports" },

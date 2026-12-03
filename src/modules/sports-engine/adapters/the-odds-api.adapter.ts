@@ -42,6 +42,11 @@ const SPORT_CANDIDATES: Record<string, string[]> = {
   tenis: ["upcoming"],
   volei: ["upcoming"],
   esports: ["upcoming"],
+  mma: ["mma_mixed_martial_arts"],
+  boxe: ["boxing_boxing"],
+  nfl: ["americanfootball_nfl", "americanfootball_ncaaf"],
+  hoquei: ["icehockey_nhl", "icehockey_liiga"],
+  handebol: ["handball_germany_bundesliga"],
 };
 
 function resolveSportMeta(sportKey: string): {
@@ -53,6 +58,11 @@ function resolveSportMeta(sportKey: string): {
   if (sportKey.startsWith("tennis_")) return { slug: "tenis", name: "Tênis" };
   if (sportKey.startsWith("volleyball_")) return { slug: "volei", name: "Vôlei" };
   if (sportKey.startsWith("esports_")) return { slug: "esports", name: "eSports" };
+  if (sportKey.startsWith("mma_")) return { slug: "mma", name: "MMA / UFC" };
+  if (sportKey.startsWith("boxing_")) return { slug: "boxe", name: "Boxe" };
+  if (sportKey.startsWith("americanfootball_")) return { slug: "nfl", name: "NFL" };
+  if (sportKey.startsWith("icehockey_")) return { slug: "hoquei", name: "Hóquei" };
+  if (sportKey.startsWith("handball_")) return { slug: "handebol", name: "Handebol" };
   return { slug: "futebol", name: "Esportes" };
 }
 
