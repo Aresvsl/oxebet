@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { OxebetAutoEngine } from "@/modules/auto-engine/service";
+import { getVerifiedActor, hasRequiredRole } from "@/lib/security/rbac";
 import { z } from "zod";
 
 export async function GET(req: NextRequest) {
@@ -21,6 +22,11 @@ const configSchema = z.object({
 });
 
 export async function PATCH(req: NextRequest) {
+  const actor = await getVerifiedActor();
+  if (!actor || !hasRequiredRole(actor.roles, ["superadmin", "admin", "operator"])) {
+    return NextResponse.json({ error: "Acesso administrativo não autorizado." }, { status: 403 });
+  }
+
   let body: unknown;
   try {
     body = await req.json();

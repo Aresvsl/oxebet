@@ -27,8 +27,12 @@ export class PixSandboxAdapter implements PaymentGatewayAdapter {
   }
 
   verifyWebhookSignature(payload: string, signature: string): boolean {
-    const secret = process.env.PIX_WEBHOOK_SECRET || "oxebet-sandbox-secret";
-    const expected = crypto.createHmac("sha256", secret).update(payload).digest("hex");
+    const secret = process.env.PIX_WEBHOOK_SECRET;
+    if (!secret && process.env.NODE_ENV === "production") {
+      return false;
+    }
+    const effectiveSecret = secret || "oxebet-sandbox-secret";
+    const expected = crypto.createHmac("sha256", effectiveSecret).update(payload).digest("hex");
     if (signature.length !== expected.length) return false;
     return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
   }

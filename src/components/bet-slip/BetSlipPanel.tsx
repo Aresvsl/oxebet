@@ -1,10 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { Trash2, X, ShieldAlert, CheckCircle2, Ticket, Sparkles } from "lucide-react";
+import { Trash2, X, ShieldAlert, CheckCircle2, Ticket, Sparkles, Zap } from "lucide-react";
 import { useBetSlip } from "./BetSlipContext";
 import { formatBRL, formatOdds } from "@/lib/security/sanitize";
-import { Badge } from "@/components/ui/Badge";
 
 export function BetSlipPanel() {
   const {
@@ -22,9 +21,12 @@ export function BetSlipPanel() {
   } = useBetSlip();
 
   const [submitting, setSubmitting] = useState(false);
+  const [acceptOddsChange, setAcceptOddsChange] = useState(true);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   const stakeCents = Math.round((Number(stakeReais.replace(",", ".")) || 0) * 100);
+  const impliedProb = totalOdds > 1 ? Math.round((1 / totalOdds) * 100) : 0;
+  const hasMultiBoost = ticketType === "multiple" && selections.length >= 3;
 
   async function handleSubmitDemoBet() {
     if (selections.length === 0 || stakeCents < 100) return;
@@ -38,7 +40,7 @@ export function BetSlipPanel() {
         mode: "demo" as const,
         ticketType: selections.length > 1 ? ticketType : "single",
         stakeCents,
-        acceptOddsChange: false,
+        acceptOddsChange,
         selections: (selections.length > 1 && ticketType === "multiple"
           ? selections
           : [selections[0]]
@@ -62,11 +64,11 @@ export function BetSlipPanel() {
       const data = await res.json();
 
       if (!res.ok) {
-        setFeedback({ type: "error", message: data.error || "Erro ao registrar simulação." });
+        setFeedback({ type: "error", message: data.error || "Erro ao registrar aposta." });
       } else {
         setFeedback({
           type: "success",
-          message: `Bilhete simulado ${data.ticket.id} registrado! Retorno hipotético: ${formatBRL(data.ticket.potentialReturnCents)}.`,
+          message: `Bilhete ${data.ticket.id.slice(0, 12)}... confirmado! Retorno potencial: ${formatBRL(data.ticket.potentialReturnCents)}.`,
         });
         clearSlip();
         await refreshWallet();
@@ -80,7 +82,6 @@ export function BetSlipPanel() {
 
   return (
     <aside className="flex flex-col h-full bg-[#111722] border-l border-white/10">
-      {/* Header */}
       <div className="p-4 border-b border-white/10 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Ticket className="w-4 h-4 text-[#F5C542]" />
@@ -103,7 +104,6 @@ export function BetSlipPanel() {
         )}
       </div>
 
-      {/* Wallet Balance Bar */}
       <div className="px-4 py-2.5 bg-[#090B10]/60 border-b border-white/10 flex items-center justify-between gap-2">
         <span className="text-[11px] uppercase tracking-wider text-[#929BAA] font-semibold">
           Saldo disponível
@@ -113,7 +113,6 @@ export function BetSlipPanel() {
         </span>
       </div>
 
-      {/* Mode toggle (Simples / Múltipla) */}
       {selections.length > 1 && (
         <div className="p-3 border-b border-white/10 grid grid-cols-2 gap-1.5 bg-[#090B10]/50">
           <button
@@ -141,7 +140,6 @@ export function BetSlipPanel() {
         </div>
       )}
 
-      {/* Selections list */}
       <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
         {feedback && (
           <div
@@ -167,15 +165,12 @@ export function BetSlipPanel() {
             </div>
             <p className="text-sm font-semibold text-white">Seu bilhete está vazio</p>
             <p className="text-xs text-[#929BAA] leading-relaxed">
-              Clique em qualquer odd nos jogos ao vivo ou próximos eventos para simular sua jogada.
+              Clique em qualquer odd nos jogos ao vivo ou próximos eventos para montar sua jogada.
             </p>
           </div>
         ) : (
           selections.map((sel) => (
-            <div
-              key={sel.selectionId}
-              className="oxe-card rounded-xl p-3 space-y-1.5 relative group"
-            >
+            <div key={sel.selectionId} className="oxe-card rounded-xl p-3 space-y-1.5 relative group">
               <button
                 type="button"
                 onClick={() => removeSelection(sel.selectionId)}
@@ -197,13 +192,17 @@ export function BetSlipPanel() {
         )}
       </div>
 
-      {/* Footer / Stake & Submit */}
       {selections.length > 0 && (
         <div className="p-4 border-t border-white/10 bg-[#090B10]/70 space-y-3">
+          {hasMultiBoost && (
+            <div className="px-3 py-2 rounded-xl bg-[#20C997]/10 border border-[#20C997]/30 flex items-center gap-2 text-[11px] font-bold text-[#20C997]">
+              <Zap className="w-3.5 h-3.5 shrink-0" />
+              <span>Múltipla Turbinada (3+ seleções)</span>
+            </div>
+          )}
+
           <div>
-            <label className="block text-[11px] text-[#929BAA] mb-1">
-              Valor da aposta (R$)
-            </label>
+            <label className="block text-[11px] text-[#929BAA] mb-1">Valor da aposta (R$)</label>
             <div className="flex items-center gap-2">
               <input
                 type="number"
@@ -226,9 +225,19 @@ export function BetSlipPanel() {
             </div>
           </div>
 
+          <label className="flex items-center gap-2 text-[11px] text-[#929BAA] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={acceptOddsChange}
+              onChange={(e) => setAcceptOddsChange(e.target.checked)}
+              className="accent-[#F5C542]"
+            />
+            <span>Aceitar variações de odds automaticamente</span>
+          </label>
+
           <div className="space-y-1 text-xs">
             <div className="flex justify-between text-[#929BAA]">
-              <span>Odd Total</span>
+              <span>Odd Total ({impliedProb}% prob.)</span>
               <span className="font-mono font-bold text-[#F5C542]">{formatOdds(totalOdds)}</span>
             </div>
             <div className="flex justify-between text-white font-semibold text-sm">
@@ -241,7 +250,7 @@ export function BetSlipPanel() {
             type="button"
             disabled={submitting || stakeCents < 100}
             onClick={handleSubmitDemoBet}
-            className="w-full py-2.5 rounded-xl bg-[#F5C542] hover:bg-[#f7cf5d] disabled:opacity-50 text-[#090B10] font-extrabold text-sm tracking-wide transition cursor-pointer"
+            className="w-full py-2.5 rounded-xl bg-[#F5C542] hover:bg-[#f7cf5d] disabled:opacity-50 text-[#090B10] font-extrabold text-sm tracking-wide transition cursor-pointer shadow-lg shadow-[#F5C542]/15"
           >
             {submitting ? "Registrando..." : "APOSTAR AGORA"}
           </button>
