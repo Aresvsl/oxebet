@@ -12,8 +12,10 @@ import {
   Share2,
   Check,
   QrCode,
+  Target,
+  FolderInput,
 } from "lucide-react";
-import { useBetSlip } from "./BetSlipContext";
+import { useBetSlip, type SlipSelection } from "./BetSlipContext";
 import { formatBRL, formatOdds } from "@/lib/security/sanitize";
 import {
   calculateMultiBonusRate,
@@ -23,6 +25,7 @@ import {
 export function BetSlipPanel() {
   const {
     selections,
+    setAllSelections,
     ticketType,
     setTicketType,
     stakeReais,
@@ -39,42 +42,82 @@ export function BetSlipPanel() {
   const [acceptOddsChange, setAcceptOddsChange] = useState(true);
   const [copiedSlip, setCopiedSlip] = useState(false);
   const [bookingCode, setBookingCode] = useState<string | null>(null);
+  const [importCode, setImportCode] = useState("");
+  const [targetMode, setTargetMode] = useState(false);
+  const [targetReturnReais, setTargetReturnReais] = useState("100");
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
-  const stakeCents = Math.round((Number(stakeReais.replace(",", ".")) || 0) * 100);
-  const insufficientBalance = stakeCents > demoBalanceCents;
+  const rawStakeCents = Math.round((Number(stakeReais.replace(",", ".")) || 0) * 100);
+  const isMultiSingles = ticketType === "single" && selections.length > 1;
+  const totalOutlayCents = isMultiSingles ? rawStakeCents * selections.length : rawStakeCents;
+  const insufficientBalance = totalOutlayCents > demoBalanceCents;
 
-  // Multi Bonus & System Calculations
   const bonusRate = calculateMultiBonusRate(selections.length, ticketType);
   const systemCombos =
     ticketType === "system" && selections.length >= 3
       ? calculateSystemCombinations(selections.map((s) => s.odds), 2)
       : [];
 
-  const effectiveReturnCents =
-    ticketType === "system" && systemCombos.length > 0
-      ? Math.round(
-          (stakeCents / systemCombos.length) *
-            systemCombos.reduce((acc, pair) => acc + pair[0] * pair[1], 0)
-        )
-      : Math.round(potentialReturnCents * (1 + bonusRate));
+  const effectiveReturnCents = isMultiSingles
+    ? selections.reduce((acc, s) => acc + Math.round(rawStakeCents * s.odds), 0)
+    : ticketType === "system" && systemCombos.length > 0
+    ? Math.round(
+        (rawStakeCents / systemCombos.length) *
+          systemCombos.reduce((acc, pair) => acc + pair[0] * pair[1], 0)
+      )
+    : Math.round(potentialReturnCents * (1 + bonusRate));
 
   const bonusCents =
     ticketType === "multiple" && bonusRate > 0
       ? Math.round(potentialReturnCents * bonusRate)
       : 0;
-  const netProfitCents = Math.max(0, effectiveReturnCents - stakeCents);
+  const netProfitCents = Math.max(0, effectiveReturnCents - totalOutlayCents);
   const impliedProb = totalOdds > 1 ? Math.round((1 / totalOdds) * 100) : 0;
 
   function applyBankrollPct(pct: number) {
-    const amountReais = Math.max(1, Math.floor((demoBalanceCents * pct) / 100));
+    const divisor = isMultiSingles ? selections.length : 1;
+    const amountReais = Math.max(1, Math.floor((demoBalanceCents * pct) / 100 / divisor));
     setStakeReais(String(amountReais));
+  }
+
+  function applyTargetReturn(val: string) {
+    setTargetReturnReais(val);
+    const targetCents = Math.round((Number(val.replace(",", ".")) || 0) * 100);
+    if (targetCents > 0 && totalOdds >= 1.01) {
+      const neededStakeReais = Math.max(1, Math.ceil(targetCents / totalOdds / 100));
+      setStakeReais(String(neededStakeReais));
+    }
   }
 
   function generateBookingCode() {
     const code = `OXE-${selections.length}X-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+    try {
+      localStorage.setItem(`oxebet_booking_${code}`, JSON.stringify(selections));
+    } catch {
+      // ignore
+    }
     setBookingCode(code);
     navigator.clipboard?.writeText(code).catch(() => {});
+  }
+
+  function loadBookingCode() {
+    const clean = importCode.trim().toUpperCase();
+    if (!clean) return;
+    try {
+      const raw = localStorage.getItem(`oxebet_booking_${clean}`);
+      if (!raw) {
+        setFeedback({ type: "error", message: `Código ${clean} não encontrado neste dispositivo.` });
+        return;
+      }
+      const parsed = JSON.parse(raw) as SlipSelection[];
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        setAllSelections(parsed);
+        setImportCode("");
+        setFeedback({ type: "success", message: `Bilhete ${clean} carregado (${parsed.length} seleções).` });
+      }
+    } catch {
+      setFeedback({ type: "error", message: "Código de bilhete inválido." });
+    }
   }
 
   function shareSlip() {
@@ -88,38 +131,81 @@ export function BetSlipPanel() {
   }
 
   async function handleSubmitBet() {
-    if (selections.length === 0 || stakeCents < 100 || insufficientBalance) return;
+    if (selections.length === 0 || rawStakeCents < 100 || insufficientBalance) return;
     setSubmitting(true);
     setFeedback(null);
 
     try {
-      const idempotencyKey = `bet-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-      const resolvedType = selections.length > 1 ? ticketType : "single";
-      const payload = {
-        idempotencyKey,
-        mode: "demo" as const,
-        ticketType: resolvedType,
-        stakeCents,
-        acceptOddsChange,
-        selections: (selections.length > 1 && resolvedType !== "single"
-          ? selections
-          : [selections[0]]
-        ).map((s) => ({
-          matchId: s.matchId,
-          marketId: s.marketId,
-          selectionId: s.selectionId,
-          matchTitle: s.matchTitle,
-          marketName: s.marketName,
-          selectionLabel: s.selectionLabel,
-          expectedOdds: s.odds,
-          marketVersion: s.marketVersion,
-        })),
-      };
+      if (isMultiSingles) {
+        // Place each selection as an independent single ticket
+        const results = await Promise.all(
+          selections.map(async (sel, idx) => {
+            const res = await fetch("/api/bets", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                idempotencyKey: `bet-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 8)}`,
+                mode: "demo",
+                ticketType: "single",
+                stakeCents: rawStakeCents,
+                acceptOddsChange,
+                selections: [
+                  {
+                    matchId: sel.matchId,
+                    marketId: sel.marketId,
+                    selectionId: sel.selectionId,
+                    matchTitle: sel.matchTitle,
+                    marketName: sel.marketName,
+                    selectionLabel: sel.selectionLabel,
+                    expectedOdds: sel.odds,
+                    marketVersion: sel.marketVersion,
+                  },
+                ],
+              }),
+            });
+            return { ok: res.ok, data: await res.json() };
+          })
+        );
 
+        const okCount = results.filter((r) => r.ok).length;
+        if (okCount === 0) {
+          setFeedback({ type: "error", message: results[0]?.data?.error || "Erro ao registrar bilhetes." });
+        } else {
+          setFeedback({
+            type: "success",
+            message: `${okCount} bilhete(s) simples confirmado(s)! Total investido: ${formatBRL(totalOutlayCents)}.`,
+          });
+          setBookingCode(null);
+          clearSlip();
+          await refreshWallet();
+        }
+        return;
+      }
+
+      const resolvedType = selections.length > 1 ? ticketType : "single";
       const res = await fetch("/api/bets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          idempotencyKey: `bet-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+          mode: "demo",
+          ticketType: resolvedType,
+          stakeCents: rawStakeCents,
+          acceptOddsChange,
+          selections: (selections.length > 1 && resolvedType !== "single"
+            ? selections
+            : [selections[0]]
+          ).map((s) => ({
+            matchId: s.matchId,
+            marketId: s.marketId,
+            selectionId: s.selectionId,
+            matchTitle: s.matchTitle,
+            marketName: s.marketName,
+            selectionLabel: s.selectionLabel,
+            expectedOdds: s.odds,
+            marketVersion: s.marketVersion,
+          })),
+        }),
       });
       const data = await res.json();
 
@@ -184,7 +270,6 @@ export function BetSlipPanel() {
         </span>
       </div>
 
-      {/* Mode Tabs: Simples / Múltipla / Sistema */}
       {selections.length > 1 && (
         <div className="p-2.5 border-b border-white/10 grid grid-cols-3 gap-1.5 bg-[#090B10]/50">
           <button
@@ -196,7 +281,7 @@ export function BetSlipPanel() {
                 : "bg-[#1B2430] text-[#929BAA] hover:text-white"
             }`}
           >
-            Simples
+            Simples ({selections.length})
           </button>
           <button
             type="button"
@@ -250,14 +335,33 @@ export function BetSlipPanel() {
         )}
 
         {selections.length === 0 ? (
-          <div className="text-center py-12 px-4 space-y-2">
+          <div className="text-center py-8 px-3 space-y-4">
             <div className="w-11 h-11 rounded-full bg-[#1B2430] border border-white/10 mx-auto flex items-center justify-center">
               <Sparkles className="w-5 h-5 text-[#F5C542]" />
             </div>
-            <p className="text-sm font-semibold text-white">Seu bilhete está vazio</p>
-            <p className="text-xs text-[#929BAA] leading-relaxed">
-              Clique em qualquer odd nos jogos ao vivo ou próximos eventos para montar sua jogada.
-            </p>
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-white">Seu bilhete está vazio</p>
+              <p className="text-xs text-[#929BAA] leading-relaxed">
+                Clique em qualquer odd nos jogos para montar sua jogada ou carregue um código.
+              </p>
+            </div>
+            <div className="flex gap-1.5 pt-2">
+              <input
+                type="text"
+                value={importCode}
+                onChange={(e) => setImportCode(e.target.value)}
+                placeholder="Código OXE-..."
+                className="flex-1 bg-[#1B2430] border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-white"
+              />
+              <button
+                type="button"
+                onClick={loadBookingCode}
+                title="Carregar bilhete por código"
+                className="px-3 py-2 rounded-xl bg-[#1B2430] border border-white/15 hover:border-[#F5C542]/40 text-[#F5C542] cursor-pointer"
+              >
+                <FolderInput className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         ) : (
           selections.map((sel) => (
@@ -298,13 +402,42 @@ export function BetSlipPanel() {
           {ticketType === "system" && systemCombos.length > 0 && (
             <div className="px-3 py-2 rounded-xl bg-[#F5C542]/10 border border-[#F5C542]/30 text-[11px] text-[#F5C542] flex justify-between">
               <span>{systemCombos.length} combinações (Duplas)</span>
-              <span className="font-mono">{formatBRL(Math.round(stakeCents / systemCombos.length))}/aposta</span>
+              <span className="font-mono">{formatBRL(Math.round(rawStakeCents / systemCombos.length))}/aposta</span>
+            </div>
+          )}
+
+          {/* Target Return Toggle */}
+          <div className="flex items-center justify-between text-[11px]">
+            <button
+              type="button"
+              onClick={() => setTargetMode((prev) => !prev)}
+              className={`inline-flex items-center gap-1 font-semibold cursor-pointer ${
+                targetMode ? "text-[#F5C542]" : "text-[#929BAA] hover:text-white"
+              }`}
+            >
+              <Target className="w-3.5 h-3.5" />
+              {targetMode ? "Modo Retorno Alvo (Ativo)" : "Calcular por Retorno Alvo"}
+            </button>
+          </div>
+
+          {targetMode && (
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-[#929BAA] whitespace-nowrap">Quero ganhar (R$):</span>
+              <input
+                type="number"
+                min={5}
+                value={targetReturnReais}
+                onChange={(e) => applyTargetReturn(e.target.value)}
+                className="w-full bg-[#1B2430] border border-[#F5C542]/40 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white"
+              />
             </div>
           )}
 
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="text-[11px] text-[#929BAA]">Valor da aposta (R$)</label>
+              <label className="text-[11px] text-[#929BAA]">
+                {isMultiSingles ? `Valor por bilhete (${selections.length}x)` : "Valor da aposta (R$)"}
+              </label>
               <div className="flex gap-1">
                 {[
                   { label: "2%", pct: 0.02 },
@@ -356,10 +489,18 @@ export function BetSlipPanel() {
           </label>
 
           <div className="space-y-1 text-xs">
-            <div className="flex justify-between text-[#929BAA]">
-              <span>Odd Total ({impliedProb}% prob.)</span>
-              <span className="font-mono font-bold text-[#F5C542]">{formatOdds(totalOdds)}</span>
-            </div>
+            {isMultiSingles && (
+              <div className="flex justify-between text-[#929BAA]">
+                <span>Total Investido ({selections.length} bilhetes)</span>
+                <span className="font-mono text-white">{formatBRL(totalOutlayCents)}</span>
+              </div>
+            )}
+            {!isMultiSingles && (
+              <div className="flex justify-between text-[#929BAA]">
+                <span>Odd Total ({impliedProb}% prob.)</span>
+                <span className="font-mono font-bold text-[#F5C542]">{formatOdds(totalOdds)}</span>
+              </div>
+            )}
             <div className="flex justify-between text-[#929BAA]">
               <span>Lucro Líquido Est.</span>
               <span className="font-mono text-white">{formatBRL(netProfitCents)}</span>
@@ -373,7 +514,7 @@ export function BetSlipPanel() {
           <div className="flex gap-2">
             <button
               type="button"
-              disabled={submitting || stakeCents < 100 || insufficientBalance}
+              disabled={submitting || rawStakeCents < 100 || insufficientBalance}
               onClick={handleSubmitBet}
               className="flex-1 py-2.5 rounded-xl bg-[#F5C542] hover:bg-[#f7cf5d] disabled:opacity-50 text-[#090B10] font-extrabold text-sm tracking-wide transition cursor-pointer shadow-lg shadow-[#F5C542]/15"
             >
@@ -381,6 +522,8 @@ export function BetSlipPanel() {
                 ? "SALDO INSUFICIENTE"
                 : submitting
                 ? "Registrando..."
+                : isMultiSingles
+                ? `APOSTAR ${selections.length} SIMPLES`
                 : "APOSTAR AGORA"}
             </button>
             <button

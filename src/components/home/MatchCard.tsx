@@ -186,10 +186,30 @@ export function MatchCard({ match }: { match: MatchDTO }) {
                 <div className="space-y-2">
                   {mkt.selections.map((sel) => {
                     const prob = Math.min(99, Math.round((1 / sel.odds) * 100));
+                    const selected = isSelected(sel.id);
                     return (
-                      <div key={sel.id} className="space-y-1 text-xs">
+                      <button
+                        key={sel.id}
+                        type="button"
+                        onClick={() =>
+                          toggleSelection({
+                            matchId: match.id,
+                            marketId: mkt.id,
+                            selectionId: sel.id,
+                            matchTitle,
+                            marketName: mkt.name,
+                            selectionLabel: sel.label,
+                            odds: sel.odds,
+                            marketVersion: mkt.version,
+                            isDemoData: match.isDemoData,
+                          })
+                        }
+                        className="w-full text-left space-y-1 text-xs p-2 rounded-lg hover:bg-white/5 transition cursor-pointer"
+                      >
                         <div className="flex justify-between">
-                          <span className="text-white font-medium">{sel.label}</span>
+                          <span className={selected ? "text-[#F5C542] font-bold" : "text-white font-medium"}>
+                            {sel.label} {selected ? "✓" : ""}
+                          </span>
                           <span className="font-mono text-[#F5C542] font-bold">
                             {formatOdds(sel.odds)} ({prob}%)
                           </span>
@@ -200,7 +220,7 @@ export function MatchCard({ match }: { match: MatchDTO }) {
                             style={{ width: `${prob}%` }}
                           />
                         </div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>

@@ -27,6 +27,7 @@ interface BetSlipContextValue {
   refreshWallet: () => Promise<void>;
   grantDemoCredits: () => Promise<void>;
   toggleSelection: (sel: SlipSelection) => void;
+  setAllSelections: (sels: SlipSelection[]) => void;
   removeSelection: (selectionId: string) => void;
   clearSlip: () => void;
   isSelected: (selectionId: string) => boolean;
@@ -84,12 +85,28 @@ export function BetSlipProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void refreshWallet();
     try {
-      const saved = localStorage.getItem("oxebet_favorites");
-      if (saved) setFavorites(JSON.parse(saved));
+      const savedFavs = localStorage.getItem("oxebet_favorites");
+      if (savedFavs) setFavorites(JSON.parse(savedFavs));
+      const savedSlip = localStorage.getItem("oxebet_betslip");
+      if (savedSlip) {
+        const parsed = JSON.parse(savedSlip) as SlipSelection[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setSelections(parsed);
+          if (parsed.length > 1) setTicketType("multiple");
+        }
+      }
     } catch {
       // ignore
     }
   }, [refreshWallet]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("oxebet_betslip", JSON.stringify(selections));
+    } catch {
+      // ignore
+    }
+  }, [selections]);
 
   const toggleSelection = useCallback((sel: SlipSelection) => {
     setSelections((prev) => {
@@ -118,6 +135,11 @@ export function BetSlipProvider({ children }: { children: React.ReactNode }) {
   const clearSlip = useCallback(() => {
     setSelections([]);
     setTicketType("single");
+  }, []);
+
+  const setAllSelections = useCallback((sels: SlipSelection[]) => {
+    setSelections(sels);
+    setTicketType(sels.length > 1 ? "multiple" : "single");
   }, []);
 
   const isSelected = useCallback(
@@ -172,6 +194,7 @@ export function BetSlipProvider({ children }: { children: React.ReactNode }) {
         refreshWallet,
         grantDemoCredits,
         toggleSelection,
+        setAllSelections,
         removeSelection,
         clearSlip,
         isSelected,
