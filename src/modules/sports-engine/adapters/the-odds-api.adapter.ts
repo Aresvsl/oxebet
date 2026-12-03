@@ -4,6 +4,7 @@ import type { MatchDTO } from "../types";
 interface OddsApiOutcome {
   name: string;
   price: number;
+  point?: number;
 }
 
 interface OddsApiMarket {
@@ -68,7 +69,7 @@ export class TheOddsApiAdapter implements SportsDataAdapter {
   ) {}
 
   private async fetchSportKey(apiKeySlug: string): Promise<OddsApiEvent[]> {
-    const url = `${this.baseUrl}/sports/${apiKeySlug}/odds/?apiKey=${this.apiKey}&regions=eu&markets=h2h`;
+    const url = `${this.baseUrl}/sports/${apiKeySlug}/odds/?apiKey=${this.apiKey}&regions=eu&markets=h2h,totals`;
     const res = await fetch(url, { next: { revalidate: 120 } });
     if (!res.ok) {
       return [];
@@ -107,9 +108,54 @@ export class TheOddsApiAdapter implements SportsDataAdapter {
     const mapped = events.slice(0, 14).map((ev) => {
       const bookmaker = ev.bookmakers[0];
       const h2h = bookmaker?.markets.find((m) => m.key === "h2h");
+      const totals = bookmaker?.markets.find((m) => m.key === "totals");
       const startsMs = new Date(ev.commence_time).getTime();
       const isLive = startsMs <= Date.now();
       const meta = resolveSportMeta(ev.sport_key);
+
+      const markets: MatchDTO["markets"] = [];
+      if (h2h) {
+        markets.push({
+          id: `mkt-${ev.id}-h2h`,
+          marketKey: "h2h",
+          name: "Resultado Final",
+          status: "open" as const,
+          version: 1,
+          selections: h2h.outcomes.map((o, idx) => ({
+            id: `sel-${ev.id}-h2h-${idx}`,
+            selectionKey:
+              o.name === ev.home_team
+                ? "home"
+                : o.name === ev.away_team
+                ? "away"
+                : "draw",
+            label: o.name === "Draw" ? "Empate" : o.name,
+            odds: Number(o.price.toFixed(2)),
+            isSuspended: false,
+            oddsUpdatedAt: h2h.last_update || now,
+            version: 1,
+          })),
+        });
+      }
+      if (totals && totals.outcomes.length > 0) {
+        const line = totals.outcomes[0]?.point ?? 2.5;
+        markets.push({
+          id: `mkt-${ev.id}-totals`,
+          marketKey: "totals",
+          name: `Total (${line})`,
+          status: "open" as const,
+          version: 1,
+          selections: totals.outcomes.slice(0, 2).map((o, idx) => ({
+            id: `sel-${ev.id}-tot-${idx}`,
+            selectionKey: o.name.toLowerCase(),
+            label: o.name === "Over" ? `Mais de ${o.point ?? line}` : `Menos de ${o.point ?? line}`,
+            odds: Number(o.price.toFixed(2)),
+            isSuspended: false,
+            oddsUpdatedAt: totals.last_update || now,
+            version: 1,
+          })),
+        });
+      }
 
       return {
         id: `toa-${ev.id}`,
@@ -137,31 +183,7 @@ export class TheOddsApiAdapter implements SportsDataAdapter {
         isDemoData: false,
         dataSource: `the_odds_api:${bookmaker?.key ?? "consensus"}`,
         lastSyncedAt: now,
-        markets: h2h
-          ? [
-              {
-                id: `mkt-${ev.id}-h2h`,
-                marketKey: "h2h",
-                name: "Resultado Final",
-                status: "open" as const,
-                version: 1,
-                selections: h2h.outcomes.map((o, idx) => ({
-                  id: `sel-${ev.id}-h2h-${idx}`,
-                  selectionKey:
-                    o.name === ev.home_team
-                      ? "home"
-                      : o.name === ev.away_team
-                      ? "away"
-                      : "draw",
-                  label: o.name === "Draw" ? "Empate" : o.name,
-                  odds: Number(o.price.toFixed(2)),
-                  isSuspended: false,
-                  oddsUpdatedAt: h2h.last_update || now,
-                  version: 1,
-                })),
-              },
-            ]
-          : [],
+        markets,
       };
     });
 

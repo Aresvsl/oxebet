@@ -14,9 +14,11 @@ import {
   QrCode,
   Target,
   FolderInput,
+  Banknote,
 } from "lucide-react";
 import { useBetSlip, type SlipSelection } from "./BetSlipContext";
 import { formatBRL, formatOdds } from "@/lib/security/sanitize";
+import type { BetTicketDTO } from "@/modules/betting-engine/types";
 import {
   calculateMultiBonusRate,
   calculateSystemCombinations,
@@ -45,7 +47,29 @@ export function BetSlipPanel() {
   const [importCode, setImportCode] = useState("");
   const [targetMode, setTargetMode] = useState(false);
   const [targetReturnReais, setTargetReturnReais] = useState("100");
+  const [panelTab, setPanelTab] = useState<"slip" | "my_bets">("slip");
+  const [myBets, setMyBets] = useState<BetTicketDTO[]>([]);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+
+  async function loadMyBets() {
+    const res = await fetch("/api/bets", { cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      setMyBets((data.tickets ?? []).slice(0, 8));
+    }
+  }
+
+  async function executeQuickCashout(ticketId: string) {
+    const res = await fetch("/api/bets/cashout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ticketId }),
+    });
+    if (res.ok) {
+      await loadMyBets();
+      await refreshWallet();
+    }
+  }
 
   const rawStakeCents = Math.round((Number(stakeReais.replace(",", ".")) || 0) * 100);
   const isMultiSingles = ticketType === "single" && selections.length > 1;
@@ -229,15 +253,72 @@ export function BetSlipPanel() {
 
   return (
     <aside className="flex flex-col h-full bg-[#111722] border-l border-white/10">
+      {/* Top Switcher: Bilhete | Minhas Apostas */}
+      <div className="grid grid-cols-2 border-b border-white/10 bg-[#090B10]/80">
+        <button
+          type="button"
+          onClick={() => setPanelTab("slip")}
+          className={`py-3 text-xs font-extrabold tracking-wide border-b-2 transition cursor-pointer ${
+            panelTab === "slip"
+              ? "border-[#F5C542] text-[#F5C542]"
+              : "border-transparent text-[#929BAA] hover:text-white"
+          }`}
+        >
+          BILHETE {selections.length > 0 ? `(${selections.length})` : ""}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setPanelTab("my_bets");
+            void loadMyBets();
+          }}
+          className={`py-3 text-xs font-extrabold tracking-wide border-b-2 transition cursor-pointer ${
+            panelTab === "my_bets"
+              ? "border-[#F5C542] text-[#F5C542]"
+              : "border-transparent text-[#929BAA] hover:text-white"
+          }`}
+        >
+          MINHAS APOSTAS
+        </button>
+      </div>
+
+      {panelTab === "my_bets" ? (
+        <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+          {myBets.length === 0 ? (
+            <p className="text-xs text-[#929BAA] text-center py-10">
+              Nenhuma aposta registrada ainda.
+            </p>
+          ) : (
+            myBets.map((t) => (
+              <div key={t.id} className="oxe-card rounded-xl p-3 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] text-[#929BAA]">{t.id.slice(0, 12)}...</span>
+                  <span className="font-bold text-[#F5C542] uppercase text-[10px]">{t.status}</span>
+                </div>
+                <div className="flex justify-between text-[#929BAA]">
+                  <span>Aposta: <strong className="text-white font-mono">{formatBRL(t.stakeCents)}</strong></span>
+                  <span>Retorno: <strong className="text-[#20C997] font-mono">{formatBRL(t.potentialReturnCents)}</strong></span>
+                </div>
+                {t.status === "pending" && (
+                  <button
+                    type="button"
+                    onClick={() => executeQuickCashout(t.id)}
+                    className="w-full py-1.5 rounded-lg bg-[#F5C542] text-[#090B10] font-extrabold text-[11px] inline-flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Banknote className="w-3.5 h-3.5" />
+                    Cash Out ({formatBRL(Math.max(100, Math.round(t.stakeCents * 0.88)))})
+                  </button>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      ) : (
+        <>
       <div className="p-4 border-b border-white/10 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Ticket className="w-4 h-4 text-[#F5C542]" />
-          <h2 className="font-bold text-sm tracking-wide text-white">BILHETE</h2>
-          {selections.length > 0 && (
-            <span className="px-1.5 py-0.5 text-xs font-bold rounded bg-[#F5C542] text-[#090B10]">
-              {selections.length}
-            </span>
-          )}
+          <h2 className="font-bold text-sm tracking-wide text-white">CONSTRUIR BILHETE</h2>
         </div>
         {selections.length > 0 && (
           <div className="flex items-center gap-2">
@@ -536,6 +617,8 @@ export function BetSlipPanel() {
             </button>
           </div>
         </div>
+      )}
+      </>
       )}
     </aside>
   );

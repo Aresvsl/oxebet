@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Search, RefreshCw, Sparkles } from "lucide-react";
+import { Search, RefreshCw, Sparkles, LayoutGrid, List } from "lucide-react";
 import type { MatchDTO } from "@/modules/sports-engine/types";
 import { MatchCard } from "./MatchCard";
 import { DemoModeBanner } from "./DemoModeBanner";
 import { MatchCardSkeleton } from "@/components/ui/Skeleton";
 import { SportIcon } from "@/components/brand/SportIcons";
 import { useBetSlip } from "@/components/bet-slip/BetSlipContext";
+import { formatOdds } from "@/lib/security/sanitize";
 
 const SPORT_TABS = [
   { slug: "all", label: "Todos" },
@@ -27,10 +28,11 @@ export function SportsFeed({
   onlyLive?: boolean;
   onlyFavorites?: boolean;
 }) {
-  const { toggleSelection, clearSlip } = useBetSlip();
+  const { toggleSelection, clearSlip, isSelected } = useBetSlip();
   const [sport, setSport] = useState(initialSport);
   const [search, setSearch] = useState("");
   const [oddsFilter, setOddsFilter] = useState<"all" | "favorites_low" | "underdogs">("all");
+  const [viewMode, setViewMode] = useState<"cards" | "grid">("cards");
   const [matches, setMatches] = useState<MatchDTO[]>([]);
   const [isDemoData, setIsDemoData] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -184,6 +186,14 @@ export function SportsFeed({
           </div>
           <button
             type="button"
+            onClick={() => setViewMode((v) => (v === "cards" ? "grid" : "cards"))}
+            title={viewMode === "cards" ? "Modo Grade Compacta" : "Modo Cards"}
+            className="p-2 rounded-xl bg-[#111722] border border-white/10 hover:border-[#F5C542]/40 text-[#929BAA] hover:text-[#F5C542] transition cursor-pointer"
+          >
+            {viewMode === "cards" ? <List className="w-4 h-4" /> : <LayoutGrid className="w-4 h-4" />}
+          </button>
+          <button
+            type="button"
             onClick={() => loadMatches(true)}
             title="Atualizar cotações"
             className="p-2 rounded-xl bg-[#111722] border border-white/10 hover:border-[#F5C542]/40 text-[#929BAA] hover:text-[#F5C542] transition cursor-pointer"
@@ -224,11 +234,61 @@ export function SportsFeed({
               <h2 className="text-lg font-extrabold tracking-tight text-white">
                 Próximos Jogos ({upcomingMatches.length})
               </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {upcomingMatches.map((m) => (
-                  <MatchCard key={m.id} match={m} />
-                ))}
-              </div>
+              {viewMode === "cards" ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {upcomingMatches.map((m) => (
+                    <MatchCard key={m.id} match={m} />
+                  ))}
+                </div>
+              ) : (
+                <div className="oxe-card rounded-2xl overflow-hidden divide-y divide-white/5">
+                  {upcomingMatches.map((m) => {
+                    const mkt = m.markets[0];
+                    const matchTitle = `${m.homeTeam.name} vs ${m.awayTeam.name}`;
+                    return (
+                      <div key={m.id} className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-white/[0.02]">
+                        <div className="min-w-0">
+                          <p className="text-[10px] text-[#929BAA]">{m.leagueName}</p>
+                          <p className="text-xs font-bold text-white truncate">{matchTitle}</p>
+                        </div>
+                        {mkt && (
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {mkt.selections.map((sel) => {
+                              const active = isSelected(sel.id);
+                              return (
+                                <button
+                                  key={sel.id}
+                                  type="button"
+                                  onClick={() =>
+                                    toggleSelection({
+                                      matchId: m.id,
+                                      marketId: mkt.id,
+                                      selectionId: sel.id,
+                                      matchTitle,
+                                      marketName: mkt.name,
+                                      selectionLabel: sel.label,
+                                      odds: sel.odds,
+                                      marketVersion: mkt.version,
+                                      isDemoData: m.isDemoData,
+                                    })
+                                  }
+                                  className={`px-3 py-1.5 rounded-lg border font-mono text-xs font-bold cursor-pointer transition ${
+                                    active
+                                      ? "bg-[#F5C542] border-[#F5C542] text-[#090B10]"
+                                      : "bg-[#111722] border-white/10 hover:border-[#F5C542]/50 text-[#F5C542]"
+                                  }`}
+                                >
+                                  {formatOdds(sel.odds)}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </section>
           )}
 
