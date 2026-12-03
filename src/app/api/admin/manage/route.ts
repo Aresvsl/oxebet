@@ -4,6 +4,7 @@ import { getVerifiedActor, hasRequiredRole } from "@/lib/security/rbac";
 import { OddsEngine } from "@/modules/odds-engine/service";
 import { OxebetAutoEngine } from "@/modules/auto-engine/service";
 import { recordAuditLog } from "@/lib/security/audit";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export interface AdminBannerItem {
   id: string;
@@ -72,6 +73,28 @@ const manageSchema = z.discriminatedUnion("action", [
     title: z.string().min(3).max(140),
     sportSlug: z.string().min(2).max(40),
   }),
+  z.object({
+    action: z.literal("update_user_status"),
+    userId: z.string().uuid(),
+    accountStatus: z.enum(["active", "suspended", "self_excluded"]),
+    kycStatus: z.enum(["unverified", "pending", "verified", "rejected"]).optional(),
+  }),
+  z.object({
+    action: z.literal("assign_user_role"),
+    userId: z.string().uuid(),
+    role: z.enum(["superadmin", "admin", "operator", "support", "auditor", "user"]),
+  }),
+  z.object({
+    action: z.literal("settle_ticket"),
+    ticketId: z.string().min(1),
+    outcome: z.enum(["won", "lost", "void"]),
+  }),
+  z.object({
+    action: z.literal("update_risk_limits"),
+    maxStakeCents: z.number().int().min(1000),
+    maxPayoutCents: z.number().int().min(10000),
+    maxEventExposureCents: z.number().int().min(50000),
+  }),
 ]);
 
 export async function POST(req: NextRequest) {
@@ -93,6 +116,8 @@ export async function POST(req: NextRequest) {
   }
 
   const data = parsed.data;
+  const admin = createSupabaseAdminClient();
+
   if (data.action === "toggle_market") {
     const res = data.suspend
       ? OddsEngine.suspendMarket(data.marketId, data.reason ?? "Suspensão administrativa")
@@ -112,9 +137,7 @@ export async function POST(req: NextRequest) {
       intervalSeconds: data.intervalSeconds,
       enabled: data.enabled,
     });
-    if (!updated) {
-      return NextResponse.json({ error: "Job não encontrado." }, { status: 404 });
-    }
+    if (!updated) return NextResponse.json({ error: "Job não encontrado." }, { status: 404 });
     await recordAuditLog({
       actorId: actor.userId,
       action: "admin.auto_job_updated",
@@ -134,6 +157,9 @@ export async function POST(req: NextRequest) {
       createdAt: new Date().toISOString(),
     };
     bannersStore.unshift(item);
+    if (admin) {
+      await admin.from("banners").insert({ title: data.title, subtitle: data.subtitle, is_active: true });
+    }
     return NextResponse.json({ banner: item }, { status: 201 });
   }
 
@@ -153,7 +179,144 @@ export async function POST(req: NextRequest) {
       createdAt: new Date().toISOString(),
     };
     newsStore.unshift(item);
+    if (admin) {
+      await admin.from("news").insert({
+        slug: `news-${Date.now()}`,
+        title: data.title,
+        summary: data.title,
+        content: data.title,
+        sport_slug: data.sportSlug,
+        is_published: true,
+      });
+    }
     return NextResponse.json({ news: item }, { status: 201 });
+  }
+
+  if (data.action === "update_user_status") {
+    if (!hasRequiredRole(actor.roles, ["superadmin", "admin"])) {
+      return NextResponse.json({ error: "Requer perfil admin ou superadmin." }, { status: 403 });
+    }
+    if (!admin) return NextResponse.json({ error: "Supabase não configurado." }, { status: 500 });
+
+    const patch: Record<string, unknown> = { account_status: data.accountStatus };
+    if (data.kycStatus) patch.kyc_status = data.kycStatus;
+
+    await admin.from("profiles").update(patch).eq("id", data.userId);
+    await recordAuditLog({
+      actorId: actor.userId,
+      action: "admin.user_status_updated",
+      entityType: "profile",
+      entityId: data.userId,
+      details: patch,
+    });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (data.action === "assign_user_role") {
+    if (!hasRequiredRole(actor.roles, ["superadmin"])) {
+      return NextResponse.json({ error: "Apenas superadmin pode alterar papéis." }, { status: 403 });
+    }
+    if (!admin) return NextResponse.json({ error: "Supabase não configurado." }, { status: 500 });
+
+    await admin.from("user_roles").upsert(
+      { user_id: data.userId, role: data.role, granted_by: actor.userId },
+      { onConflict: "user_id,role" }
+    );
+    await recordAuditLog({
+      actorId: actor.userId,
+      action: "admin.role_assigned",
+      entityType: "user_roles",
+      entityId: data.userId,
+      details: { role: data.role },
+    });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (data.action === "settle_ticket") {
+    if (!admin) return NextResponse.json({ error: "Supabase não configurado." }, { status: 500 });
+    const { data: ticket } = await admin
+      .from("demo_tickets")
+      .select("*")
+      .eq("id", data.ticketId)
+      .maybeSingle();
+
+    if (!ticket) return NextResponse.json({ error: "Bilhete não encontrado." }, { status: 404 });
+    if (ticket.status !== "pending") {
+      return NextResponse.json({ error: "Bilhete já liquidado." }, { status: 400 });
+    }
+
+    const settledAt = new Date().toISOString();
+    await admin
+      .from("demo_tickets")
+      .update({ status: data.outcome, settled_at: settledAt })
+      .eq("id", ticket.id);
+
+    const { data: wallet } = await admin
+      .from("demo_wallets")
+      .select("*")
+      .eq("user_id", ticket.user_id)
+      .maybeSingle();
+
+    if (wallet) {
+      if (data.outcome === "won") {
+        const nextBal = wallet.balance_cents + ticket.potential_return_cents;
+        await admin.from("demo_wallets").update({ balance_cents: nextBal }).eq("id", wallet.id);
+        await admin.from("demo_transactions").insert({
+          demo_wallet_id: wallet.id,
+          user_id: ticket.user_id,
+          idempotency_key: `admin-payout:${ticket.id}`,
+          tx_type: "bet_payout",
+          amount_cents: ticket.potential_return_cents,
+          balance_after_cents: nextBal,
+          reference_id: ticket.id,
+        });
+      } else if (data.outcome === "void") {
+        const nextBal = wallet.balance_cents + ticket.stake_cents;
+        await admin.from("demo_wallets").update({ balance_cents: nextBal }).eq("id", wallet.id);
+        await admin.from("demo_transactions").insert({
+          demo_wallet_id: wallet.id,
+          user_id: ticket.user_id,
+          idempotency_key: `admin-refund:${ticket.id}`,
+          tx_type: "bet_refund",
+          amount_cents: ticket.stake_cents,
+          balance_after_cents: nextBal,
+          reference_id: ticket.id,
+        });
+      }
+    }
+
+    await recordAuditLog({
+      actorId: actor.userId,
+      action: "admin.ticket_settled",
+      entityType: "demo_ticket",
+      entityId: ticket.id,
+      details: { outcome: data.outcome },
+    });
+    return NextResponse.json({ ok: true });
+  }
+
+  if (data.action === "update_risk_limits") {
+    if (!hasRequiredRole(actor.roles, ["superadmin", "admin"])) {
+      return NextResponse.json({ error: "Requer perfil admin ou superadmin." }, { status: 403 });
+    }
+    if (admin) {
+      await admin
+        .from("risk_limits")
+        .update({
+          max_stake_cents: data.maxStakeCents,
+          max_payout_cents: data.maxPayoutCents,
+          max_event_exposure_cents: data.maxEventExposureCents,
+          updated_by: actor.userId,
+        })
+        .eq("scope", "global");
+    }
+    await recordAuditLog({
+      actorId: actor.userId,
+      action: "admin.risk_limits_updated",
+      entityType: "risk_limits",
+      details: data,
+    });
+    return NextResponse.json({ ok: true });
   }
 
   return NextResponse.json({ error: "Ação não suportada." }, { status: 400 });

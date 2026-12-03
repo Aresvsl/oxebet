@@ -13,16 +13,24 @@ import {
   Newspaper,
   LayoutDashboard,
   Plus,
+  Ticket,
+  CheckCircle2,
+  XCircle,
+  Ban,
 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
-import { formatBRL } from "@/lib/security/sanitize";
+import { formatBRL, formatOdds } from "@/lib/security/sanitize";
 
-type AdminTab = "overview" | "sports" | "users" | "content" | "risk_auto";
+type AdminTab = "overview" | "tickets" | "users" | "sports" | "content" | "risk_auto";
 
 interface AdminOverviewData {
   actor: { userId: string; email?: string; roles: string[] };
   flags: Record<string, boolean>;
   kpis: {
+    totalUsers: number;
+    totalTickets: number;
+    pendingTickets: number;
+    totalStakedCents: number;
     totalMatches: number;
     liveMatches: number;
     isDemoData: boolean;
@@ -30,6 +38,30 @@ interface AdminOverviewData {
     systemHealth: string;
     providerHealth: { ok: boolean; latencyMs: number; message?: string };
   };
+  users: Array<{
+    id: string;
+    fullName: string;
+    kycStatus: string;
+    accountStatus: string;
+    roles: string[];
+    createdAt: string;
+  }>;
+  tickets: Array<{
+    id: string;
+    userId: string;
+    ticketType: string;
+    stakeCents: number;
+    totalOdds: number;
+    potentialReturnCents: number;
+    status: string;
+    createdAt: string;
+  }>;
+  integrations: Array<{
+    providerKey: string;
+    displayName: string;
+    category: string;
+    status: string;
+  }>;
   matches: Array<{
     id: string;
     title: string;
@@ -73,6 +105,8 @@ export default function AdminDashboardPage() {
   const [bannerTitle, setBannerTitle] = useState("");
   const [bannerSub, setBannerSub] = useState("");
   const [newsTitle, setNewsTitle] = useState("");
+  const [maxStakeReais, setMaxStakeReais] = useState("5000");
+  const [maxExposureReais, setMaxExposureReais] = useState("250000");
 
   const loadOverview = useCallback(async () => {
     const res = await fetch("/api/admin/overview", { cache: "no-store" });
@@ -128,15 +162,16 @@ export default function AdminDashboardPage() {
   if (!data) {
     return (
       <div className="oxe-card rounded-2xl p-6 text-sm text-[#929BAA]">
-        Carregando painel administrativo...
+        Carregando centro de operações OXEBET...
       </div>
     );
   }
 
   const tabs: Array<{ id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: "overview", label: "Visão Geral", icon: LayoutDashboard },
+    { id: "tickets", label: `Bilhetes (${data.kpis.totalTickets})`, icon: Ticket },
+    { id: "users", label: `Usuários (${data.kpis.totalUsers})`, icon: Users },
     { id: "sports", label: "Esportes & Mercados", icon: Trophy },
-    { id: "users", label: "Usuários & RBAC", icon: Users },
     { id: "content", label: "Banners & Notícias", icon: Newspaper },
     { id: "risk_auto", label: "Risco, Auto Engine & Logs", icon: Cpu },
   ];
@@ -150,7 +185,7 @@ export default function AdminDashboardPage() {
             <ShieldCheck className="w-5 h-5 text-[#F5C542]" />
           </div>
           <div>
-            <h1 className="text-xl font-extrabold text-white">Painel Administrativo OXEBET</h1>
+            <h1 className="text-xl font-extrabold text-white">Centro de Operações OXEBET</h1>
             <p className="text-xs text-[#929BAA]">
               Operador: <strong className="text-white">{data.actor.email ?? data.actor.userId}</strong> ({data.actor.roles.join(", ")}) • Ambiente:{" "}
               <strong className="text-white uppercase">{data.environment}</strong>
@@ -195,7 +230,21 @@ export default function AdminDashboardPage() {
       {/* TAB 1: OVERVIEW */}
       {tab === "overview" && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="oxe-card rounded-2xl p-4">
+              <p className="text-[11px] text-[#929BAA]">Usuários Cadastrados</p>
+              <p className="text-2xl font-mono font-extrabold text-white mt-1">{data.kpis.totalUsers}</p>
+              <p className="text-[11px] text-[#20C997] mt-1">Supabase Auth + Profiles</p>
+            </div>
+            <div className="oxe-card rounded-2xl p-4">
+              <p className="text-[11px] text-[#929BAA]">Bilhetes & Volume</p>
+              <p className="text-2xl font-mono font-extrabold text-[#F5C542] mt-1">
+                {formatBRL(data.kpis.totalStakedCents)}
+              </p>
+              <p className="text-[11px] text-[#929BAA] mt-1">
+                {data.kpis.totalTickets} bilhetes ({data.kpis.pendingTickets} pendentes)
+              </p>
+            </div>
             <div className="oxe-card rounded-2xl p-4">
               <p className="text-[11px] text-[#929BAA]">Partidas Ativas</p>
               <p className="text-2xl font-mono font-extrabold text-white mt-1">{data.kpis.totalMatches}</p>
@@ -220,10 +269,29 @@ export default function AdminDashboardPage() {
               <p className="text-sm font-bold text-[#20C997] mt-1">
                 {data.compliance.sigapReportingReady ? "Pronto para Integração" : "Pendente"}
               </p>
-              <p className="text-[11px] text-[#929BAA] mt-1">Sem certificação ativa afirmada</p>
+              <p className="text-[11px] text-[#929BAA] mt-1">LGPD • KYC • AML</p>
             </div>
           </div>
 
+          {/* API Integrations */}
+          <div className="oxe-card rounded-2xl p-5 space-y-3">
+            <h2 className="font-bold text-sm text-white">Status das Integrações</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {data.integrations.map((intg) => (
+                <div key={intg.providerKey} className="rounded-xl bg-[#111722] border border-white/10 p-3 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-white">{intg.displayName}</span>
+                    <Badge variant={intg.status === "healthy" ? "success" : "default"}>
+                      {intg.status}
+                    </Badge>
+                  </div>
+                  <p className="text-[10px] font-mono text-[#929BAA]">{intg.category}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Feature Flags */}
           <div className="oxe-card rounded-2xl p-5 space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -244,7 +312,121 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* TAB 2: SPORTS & MARKETS */}
+      {/* TAB 2: TICKETS & SETTLEMENT */}
+      {tab === "tickets" && (
+        <div className="oxe-card rounded-2xl p-5 space-y-4">
+          <h2 className="font-bold text-sm text-white">Bilhetes Registrados & Liquidação Manual</h2>
+          {data.tickets.length === 0 ? (
+            <p className="text-xs text-[#929BAA]">Nenhum bilhete registrado no banco ainda.</p>
+          ) : (
+            <div className="space-y-2.5">
+              {data.tickets.map((t) => (
+                <div key={t.id} className="rounded-xl bg-[#111722] border border-white/10 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-white font-bold">{t.id.slice(0, 12)}...</span>
+                      <Badge variant={t.status === "won" ? "success" : t.status === "lost" ? "danger" : t.status === "void" ? "warning" : "default"}>
+                        {t.status.toUpperCase()}
+                      </Badge>
+                    </div>
+                    <p className="text-[#929BAA]">
+                      Valor: <strong className="text-white font-mono">{formatBRL(t.stakeCents)}</strong> • Odd:{" "}
+                      <strong className="text-[#F5C542] font-mono">{formatOdds(t.totalOdds)}</strong> • Retorno:{" "}
+                      <strong className="text-[#20C997] font-mono">{formatBRL(t.potentialReturnCents)}</strong>
+                    </p>
+                  </div>
+
+                  {t.status === "pending" && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => postManage({ action: "settle_ticket", ticketId: t.id, outcome: "won" })}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#20C997]/15 text-[#20C997] hover:bg-[#20C997]/25 font-bold cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Ganha
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => postManage({ action: "settle_ticket", ticketId: t.id, outcome: "lost" })}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#EF4444]/15 text-[#EF4444] hover:bg-[#EF4444]/25 font-bold cursor-pointer"
+                      >
+                        <XCircle className="w-3.5 h-3.5" /> Perdida
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => postManage({ action: "settle_ticket", ticketId: t.id, outcome: "void" })}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F5C542]/15 text-[#F5C542] hover:bg-[#F5C542]/25 font-bold cursor-pointer"
+                      >
+                        <Ban className="w-3.5 h-3.5" /> Anular
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: USERS & RBAC */}
+      {tab === "users" && (
+        <div className="space-y-4">
+          <div className="oxe-card rounded-2xl p-5 space-y-3">
+            <h2 className="font-bold text-sm text-white">Gerenciamento de Usuários & Administradores</h2>
+            <div className="space-y-2.5">
+              {data.users.map((u) => (
+                <div key={u.id} className="rounded-xl bg-[#111722] border border-white/10 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div>
+                    <p className="font-bold text-white">{u.fullName}</p>
+                    <p className="font-mono text-[10px] text-[#929BAA]">{u.id}</p>
+                    <div className="flex flex-wrap gap-1.5 mt-1.5">
+                      {u.roles.map((r) => (
+                        <Badge key={r} variant="demo">{r.toUpperCase()}</Badge>
+                      ))}
+                      <Badge variant={u.kycStatus === "verified" ? "success" : "warning"}>KYC: {u.kycStatus}</Badge>
+                      <Badge variant={u.accountStatus === "active" ? "success" : "danger"}>{u.accountStatus}</Badge>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        postManage({
+                          action: "update_user_status",
+                          userId: u.id,
+                          accountStatus: u.accountStatus === "active" ? "suspended" : "active",
+                          kycStatus: "verified",
+                        })
+                      }
+                      className="px-2.5 py-1.5 rounded-lg bg-[#1B2430] border border-white/10 hover:border-[#F5C542]/40 text-white font-semibold cursor-pointer"
+                    >
+                      {u.accountStatus === "active" ? "Suspender" : "Reativar"} / Verificar KYC
+                    </button>
+                    <select
+                      aria-label="Atribuir papel"
+                      defaultValue=""
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          void postManage({ action: "assign_user_role", userId: u.id, role: e.target.value });
+                        }
+                      }}
+                      className="bg-[#1B2430] border border-white/10 rounded-lg px-2 py-1.5 text-white text-xs"
+                    >
+                      <option value="" disabled>Atribuir papel...</option>
+                      {data.rbacRoles.map((r) => (
+                        <option key={r} value={r}>{r}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: SPORTS & MARKETS */}
       {tab === "sports" && (
         <div className="oxe-card rounded-2xl p-5 space-y-4">
           <h2 className="font-bold text-sm text-white">Gerenciamento de Partidas e Mercados</h2>
@@ -286,24 +468,7 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* TAB 3: USERS & RBAC */}
-      {tab === "users" && (
-        <div className="oxe-card rounded-2xl p-5 space-y-4">
-          <h2 className="font-bold text-sm text-white">Papéis e Permissões RBAC (Verificados no Servidor)</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-            {data.rbacRoles.map((role) => (
-              <div key={role} className="rounded-xl bg-[#111722] border border-white/10 p-3.5 space-y-1">
-                <span className="font-mono text-xs font-bold text-[#F5C542] uppercase">{role}</span>
-                <p className="text-[11px] text-[#929BAA]">
-                  Verificado via tabela <code className="font-mono">user_roles</code> e políticas RLS no PostgreSQL.
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 4: BANNERS & NEWS */}
+      {/* TAB 5: BANNERS & NEWS */}
       {tab === "content" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="oxe-card rounded-2xl p-5 space-y-3">
@@ -344,14 +509,8 @@ export default function AdminDashboardPage() {
                     <p className="font-bold text-white">{b.title}</p>
                     <p className="text-[#929BAA]">{b.subtitle}</p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => postManage({ action: "toggle_banner", id: b.id })}
-                    className="cursor-pointer"
-                  >
-                    <Badge variant={b.isActive ? "success" : "default"}>
-                      {b.isActive ? "Ativo" : "Inativo"}
-                    </Badge>
+                  <button type="button" onClick={() => postManage({ action: "toggle_banner", id: b.id })} className="cursor-pointer">
+                    <Badge variant={b.isActive ? "success" : "default"}>{b.isActive ? "Ativo" : "Inativo"}</Badge>
                   </button>
                 </div>
               ))}
@@ -393,65 +552,107 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* TAB 5: RISK, AUTO ENGINE & LOGS */}
+      {/* TAB 6: RISK, AUTO ENGINE & LOGS */}
       {tab === "risk_auto" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="space-y-4">
           <div className="oxe-card rounded-2xl p-5 space-y-3">
-            <div className="flex items-center gap-2">
-              <Cpu className="w-4 h-4 text-[#F5C542]" />
-              <h2 className="font-bold text-sm text-white">OXEBET AUTO ENGINE</h2>
-            </div>
-            <div className="space-y-2.5">
-              {data.autoEngine.jobs.map((job) => (
-                <div key={job.jobName} className="rounded-xl bg-[#111722] border border-white/10 p-3 space-y-1.5 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono font-bold text-white">{job.jobName}</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        postManage({
-                          action: "update_auto_job",
-                          jobName: job.jobName,
-                          intervalSeconds: job.intervalSeconds,
-                          enabled: !job.enabled,
-                        })
-                      }
-                      className="cursor-pointer"
-                    >
-                      <Badge variant={job.enabled ? "success" : "default"}>
-                        {job.enabled ? `Ativo (${job.intervalSeconds}s)` : "Pausado"}
-                      </Badge>
-                    </button>
-                  </div>
-                  <p className="text-[#929BAA]">{job.description}</p>
-                  {job.lastSummary && <p className="text-[11px] text-[#20C997] font-mono">{job.lastSummary}</p>}
-                </div>
-              ))}
+            <h2 className="font-bold text-sm text-white">Risk Engine — Limites Globais</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div>
+                <label className="block text-[#929BAA] mb-1">Stake Máxima por Bilhete (R$)</label>
+                <input
+                  type="number"
+                  value={maxStakeReais}
+                  onChange={(e) => setMaxStakeReais(e.target.value)}
+                  className="w-full bg-[#111722] border border-white/15 rounded-xl px-3 py-2 font-mono text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[#929BAA] mb-1">Exposição Máxima por Evento (R$)</label>
+                <input
+                  type="number"
+                  value={maxExposureReais}
+                  onChange={(e) => setMaxExposureReais(e.target.value)}
+                  className="w-full bg-[#111722] border border-white/15 rounded-xl px-3 py-2 font-mono text-white"
+                />
+              </div>
+              <div className="flex items-end">
+                <button
+                  type="button"
+                  onClick={() =>
+                    postManage({
+                      action: "update_risk_limits",
+                      maxStakeCents: Math.max(1000, Math.round((Number(maxStakeReais) || 5000) * 100)),
+                      maxPayoutCents: 5_000_000,
+                      maxEventExposureCents: Math.max(50000, Math.round((Number(maxExposureReais) || 250000) * 100)),
+                    })
+                  }
+                  className="w-full py-2 rounded-xl bg-[#F5C542] text-[#090B10] font-extrabold cursor-pointer"
+                >
+                  Atualizar Limites de Risco
+                </button>
+              </div>
             </div>
           </div>
 
-          <div className="oxe-card rounded-2xl p-5 space-y-3">
-            <div className="flex items-center gap-2">
-              <FileCheck2 className="w-4 h-4 text-[#20C997]" />
-              <h2 className="font-bold text-sm text-white">Trilha de Auditoria Recente</h2>
-            </div>
-            {data.recentAuditLogs.length === 0 ? (
-              <p className="text-xs text-[#929BAA]">Nenhum evento de auditoria na sessão atual.</p>
-            ) : (
-              <div className="space-y-2 max-h-64 overflow-y-auto">
-                {data.recentAuditLogs.map((log, idx) => (
-                  <div key={`${log.action}-${idx}`} className="rounded-xl bg-[#111722] border border-white/10 px-3 py-2 flex items-center justify-between text-xs">
-                    <div>
-                      <span className="font-mono text-white">{log.action}</span>
-                      <span className="text-[#929BAA] ml-2">({log.entityType})</span>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="oxe-card rounded-2xl p-5 space-y-3">
+              <div className="flex items-center gap-2">
+                <Cpu className="w-4 h-4 text-[#F5C542]" />
+                <h2 className="font-bold text-sm text-white">OXEBET AUTO ENGINE</h2>
+              </div>
+              <div className="space-y-2.5">
+                {data.autoEngine.jobs.map((job) => (
+                  <div key={job.jobName} className="rounded-xl bg-[#111722] border border-white/10 p-3 space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono font-bold text-white">{job.jobName}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          postManage({
+                            action: "update_auto_job",
+                            jobName: job.jobName,
+                            intervalSeconds: job.intervalSeconds,
+                            enabled: !job.enabled,
+                          })
+                        }
+                        className="cursor-pointer"
+                      >
+                        <Badge variant={job.enabled ? "success" : "default"}>
+                          {job.enabled ? `Ativo (${job.intervalSeconds}s)` : "Pausado"}
+                        </Badge>
+                      </button>
                     </div>
-                    <span className="text-[10px] font-mono text-[#929BAA]">
-                      {new Date(log.createdAt).toLocaleTimeString("pt-BR")}
-                    </span>
+                    <p className="text-[#929BAA]">{job.description}</p>
+                    {job.lastSummary && <p className="text-[11px] text-[#20C997] font-mono">{job.lastSummary}</p>}
                   </div>
                 ))}
               </div>
-            )}
+            </div>
+
+            <div className="oxe-card rounded-2xl p-5 space-y-3">
+              <div className="flex items-center gap-2">
+                <FileCheck2 className="w-4 h-4 text-[#20C997]" />
+                <h2 className="font-bold text-sm text-white">Trilha de Auditoria</h2>
+              </div>
+              {data.recentAuditLogs.length === 0 ? (
+                <p className="text-xs text-[#929BAA]">Nenhum evento de auditoria registrado.</p>
+              ) : (
+                <div className="space-y-2 max-h-64 overflow-y-auto">
+                  {data.recentAuditLogs.map((log, idx) => (
+                    <div key={`${log.action}-${idx}`} className="rounded-xl bg-[#111722] border border-white/10 px-3 py-2 flex items-center justify-between text-xs">
+                      <div>
+                        <span className="font-mono text-white">{log.action}</span>
+                        <span className="text-[#929BAA] ml-2">({log.entityType})</span>
+                      </div>
+                      <span className="text-[10px] font-mono text-[#929BAA]">
+                        {new Date(log.createdAt).toLocaleTimeString("pt-BR")}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
