@@ -44,8 +44,8 @@ export default function RankingPage() {
           Ainda não há bilhetes suficientes para compor o ranking. Faça sua primeira jogada!
         </div>
       ) : (
-        <div className="oxe-card rounded-2xl overflow-hidden">
-          <table className="w-full text-xs text-left">
+        <div className="oxe-card rounded-2xl overflow-x-auto">
+          <table className="w-full text-xs text-left min-w-[420px]">
             <thead className="bg-[#111722] text-[#929BAA] border-b border-white/10">
               <tr>
                 <th className="px-4 py-3">#</th>

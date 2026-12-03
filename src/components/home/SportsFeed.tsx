@@ -160,11 +160,11 @@ export function SportsFeed({
           <div />
         )}
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={generateQuickMulti}
-            className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F5C542]/15 border border-[#F5C542]/30 hover:bg-[#F5C542]/25 text-xs font-bold text-[#F5C542] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F5C542]/15 border border-[#F5C542]/30 hover:bg-[#F5C542]/25 text-xs font-bold text-[#F5C542] transition cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5" />
             Múltipla 3x

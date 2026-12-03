@@ -64,20 +64,20 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 h-16 bg-[#090B10]/95 backdrop-blur-md border-b border-white/10 px-4 lg:px-6 flex items-center justify-between gap-4">
-      <div className="flex items-center gap-4">
-        <Link href="/" className="focus:outline-none">
+      <div className="flex items-center gap-2 min-w-0">
+        <Link href="/" className="focus:outline-none shrink-0">
           <OxebetLogo />
         </Link>
       </div>
 
-      <div className="flex items-center gap-2.5">
-        {/* Wallet Pill */}
-        <div className="hidden sm:flex items-center gap-2 bg-[#111722] border border-white/10 rounded-xl px-3 py-1.5 shadow-inner">
+      <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        {/* Wallet Pill (Visible on Mobile & Desktop) */}
+        <div className="flex items-center gap-1.5 bg-[#111722] border border-white/10 rounded-xl px-2 sm:px-3 py-1 sm:py-1.5 shadow-inner">
           <div className="text-right leading-tight">
-            <span className="block text-[9px] uppercase tracking-wider text-[#929BAA]">
+            <span className="hidden sm:block text-[9px] uppercase tracking-wider text-[#929BAA]">
               Saldo
             </span>
-            <span className="text-xs font-mono font-bold text-[#20C997]">
+            <span className="text-[11px] sm:text-xs font-mono font-bold text-[#20C997] whitespace-nowrap">
               {formatBRL(demoBalanceCents)}
             </span>
           </div>
@@ -87,7 +87,7 @@ export function Header() {
             title="Adicionar saldo"
             className="p-1 rounded-lg bg-[#F5C542]/15 text-[#F5C542] hover:bg-[#F5C542]/25 transition cursor-pointer"
           >
-            <PlusCircle className="w-4 h-4" />
+            <PlusCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
         </div>
 
@@ -95,10 +95,10 @@ export function Header() {
         <button
           type="button"
           onClick={() => setMobileSlipOpen(true)}
-          className="xl:hidden relative inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1B2430] border border-white/10 text-xs font-semibold text-white cursor-pointer"
+          className="xl:hidden relative inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#1B2430] border border-white/10 text-xs font-semibold text-white cursor-pointer"
         >
           <Ticket className="w-4 h-4 text-[#F5C542]" />
-          <span>Bilhete</span>
+          <span className="hidden sm:inline">Bilhete</span>
           {selections.length > 0 && (
             <span className="px-1.5 py-0.2 rounded-full bg-[#F5C542] text-[#090B10] text-[10px] font-bold">
               {selections.length}
