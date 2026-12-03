@@ -34,18 +34,25 @@ const SPORT_CANDIDATES: Record<string, string[]> = {
   all: ["upcoming"],
   futebol: [
     "soccer_brazil_campeonato",
+    "soccer_uefa_champs_league",
     "soccer_epl",
     "soccer_spain_la_liga",
+    "soccer_italy_serie_a",
+    "soccer_germany_bundesliga",
+    "soccer_france_ligue_one",
+    "soccer_portugal_primeira_liga",
     "soccer_argentina_primera_division",
+    "soccer_chile_campeonato",
+    "soccer_saudi_arabia_pro_league",
   ],
-  basquete: ["basketball_nba", "basketball_euroleague"],
+  basquete: ["basketball_nba", "basketball_euroleague", "basketball_ncaab"],
   tenis: ["upcoming"],
   volei: ["upcoming"],
   esports: ["upcoming"],
   mma: ["mma_mixed_martial_arts"],
   boxe: ["boxing_boxing"],
   nfl: ["americanfootball_nfl", "americanfootball_ncaaf"],
-  hoquei: ["icehockey_nhl", "icehockey_liiga"],
+  hoquei: ["icehockey_nhl", "icehockey_liiga", "icehockey_sweden_hockey_league"],
   handebol: ["handball_germany_bundesliga"],
 };
 
@@ -67,7 +74,7 @@ function resolveSportMeta(sportKey: string): {
 }
 
 const cache = new Map<string, { data: MatchDTO[]; expiresAt: number }>();
-const CACHE_TTL_MS = 120_000; // 2 min cache to protect API quota
+const CACHE_TTL_MS = 180_000; // 3 min cache to protect API quota
 
 export class TheOddsApiAdapter implements SportsDataAdapter {
   readonly providerKey = "the_odds_api";
@@ -79,8 +86,8 @@ export class TheOddsApiAdapter implements SportsDataAdapter {
   ) {}
 
   private async fetchSportKey(apiKeySlug: string): Promise<OddsApiEvent[]> {
-    const url = `${this.baseUrl}/sports/${apiKeySlug}/odds/?apiKey=${this.apiKey}&regions=eu&markets=h2h,totals`;
-    const res = await fetch(url, { next: { revalidate: 120 } });
+    const url = `${this.baseUrl}/sports/${apiKeySlug}/odds/?apiKey=${this.apiKey}&regions=eu&markets=h2h,spreads,totals`;
+    const res = await fetch(url, { next: { revalidate: 180 } });
     if (!res.ok) {
       return [];
     }
@@ -94,17 +101,20 @@ export class TheOddsApiAdapter implements SportsDataAdapter {
     }
 
     const candidates = SPORT_CANDIDATES[sportSlug] ?? SPORT_CANDIDATES.all;
+    const seenIds = new Set<string>();
     let events: OddsApiEvent[] = [];
 
     for (const candidate of candidates) {
       const fetched = await this.fetchSportKey(candidate);
-      if (fetched.length > 0) {
-        events = [...events, ...fetched];
-        if (events.length >= 12) break;
+      for (const ev of fetched) {
+        if (!seenIds.has(ev.id)) {
+          seenIds.add(ev.id);
+          events.push(ev);
+        }
       }
+      if (events.length >= 16) break;
     }
 
-    // For tenis/volei/esports when using "upcoming", filter if any exist
     if (["tenis", "volei", "esports"].includes(sportSlug)) {
       const prefixMap: Record<string, string> = {
         tenis: "tennis_",
@@ -115,9 +125,10 @@ export class TheOddsApiAdapter implements SportsDataAdapter {
     }
 
     const now = new Date().toISOString();
-    const mapped = events.slice(0, 14).map((ev) => {
+    const mapped = events.slice(0, 16).map((ev) => {
       const bookmaker = ev.bookmakers[0];
       const h2h = bookmaker?.markets.find((m) => m.key === "h2h");
+      const spreads = bookmaker?.markets.find((m) => m.key === "spreads");
       const totals = bookmaker?.markets.find((m) => m.key === "totals");
       const startsMs = new Date(ev.commence_time).getTime();
       const isLive = startsMs <= Date.now();
@@ -143,6 +154,24 @@ export class TheOddsApiAdapter implements SportsDataAdapter {
             odds: Number(o.price.toFixed(2)),
             isSuspended: false,
             oddsUpdatedAt: h2h.last_update || now,
+            version: 1,
+          })),
+        });
+      }
+      if (spreads && spreads.outcomes.length > 0) {
+        markets.push({
+          id: `mkt-${ev.id}-spreads`,
+          marketKey: "spreads",
+          name: "Handicap",
+          status: "open" as const,
+          version: 1,
+          selections: spreads.outcomes.slice(0, 2).map((o, idx) => ({
+            id: `sel-${ev.id}-spr-${idx}`,
+            selectionKey: o.name === ev.home_team ? "home_spread" : "away_spread",
+            label: `${o.name} (${o.point !== undefined && o.point > 0 ? `+${o.point}` : o.point ?? ""})`,
+            odds: Number(o.price.toFixed(2)),
+            isSuspended: false,
+            oddsUpdatedAt: spreads.last_update || now,
             version: 1,
           })),
         });

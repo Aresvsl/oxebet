@@ -110,7 +110,17 @@ export function MatchCard({ match }: { match: MatchDTO }) {
           <div className="space-y-1.5 pt-1">
             <div className="flex items-center justify-between text-[10px] text-[#929BAA]">
               <span>{primaryMarket.name}</span>
-              <span>{match.leagueCountry}</span>
+              {match.markets.length > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setDetailsOpen(true)}
+                  className="text-[#20C997] font-bold hover:underline cursor-pointer"
+                >
+                  +{match.markets.length - 1} mercados
+                </button>
+              ) : (
+                <span>{match.leagueCountry}</span>
+              )}
             </div>
             <div className={`grid gap-2 ${primaryMarket.selections.length === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
               {primaryMarket.selections.map((sel) => {
