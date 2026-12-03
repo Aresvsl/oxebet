@@ -17,8 +17,8 @@ export interface SlipSelection {
 
 interface BetSlipContextValue {
   selections: SlipSelection[];
-  ticketType: "single" | "multiple" | "system";
-  setTicketType: (t: "single" | "multiple" | "system") => void;
+  ticketType: "single" | "multiple" | "system" | "bet_builder";
+  setTicketType: (t: "single" | "multiple" | "system" | "bet_builder") => void;
   stakeReais: string;
   setStakeReais: (v: string) => void;
   totalOdds: number;
@@ -41,7 +41,7 @@ const BetSlipContext = createContext<BetSlipContextValue | null>(null);
 
 export function BetSlipProvider({ children }: { children: React.ReactNode }) {
   const [selections, setSelections] = useState<SlipSelection[]>([]);
-  const [ticketType, setTicketType] = useState<"single" | "multiple" | "system">("single");
+  const [ticketType, setTicketType] = useState<"single" | "multiple" | "system" | "bet_builder">("single");
   const [stakeReais, setStakeReais] = useState<string>("20");
   const [demoBalanceCents, setDemoBalanceCents] = useState<number>(100_000);
   const [favorites, setFavorites] = useState<string[]>([]);
@@ -116,10 +116,12 @@ export function BetSlipProvider({ children }: { children: React.ReactNode }) {
         if (next.length <= 1) setTicketType("single");
         return next;
       }
-      // Replace selection from the same match in multiple mode or add
-      const withoutSameMatch = prev.filter((s) => s.matchId !== sel.matchId);
-      const next = [...withoutSameMatch, sel];
-      if (next.length > 1) setTicketType("multiple");
+      // Replace selection from the same market (allowing Bet Builder across different markets of the same match)
+      const withoutSameMarket = prev.filter((s) => s.marketId !== sel.marketId);
+      const next = [...withoutSameMarket, sel];
+      const allSameMatch = next.length > 1 && next.every((s) => s.matchId === next[0].matchId);
+      if (allSameMatch) setTicketType("bet_builder");
+      else if (next.length > 1) setTicketType("multiple");
       return next;
     });
   }, []);
@@ -139,7 +141,8 @@ export function BetSlipProvider({ children }: { children: React.ReactNode }) {
 
   const setAllSelections = useCallback((sels: SlipSelection[]) => {
     setSelections(sels);
-    setTicketType(sels.length > 1 ? "multiple" : "single");
+    const allSameMatch = sels.length > 1 && sels.every((s) => s.matchId === sels[0].matchId);
+    setTicketType(allSameMatch ? "bet_builder" : sels.length > 1 ? "multiple" : "single");
   }, []);
 
   const isSelected = useCallback(

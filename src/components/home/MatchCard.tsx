@@ -116,7 +116,7 @@ export function MatchCard({ match }: { match: MatchDTO }) {
                   onClick={() => setDetailsOpen(true)}
                   className="text-[#20C997] font-bold hover:underline cursor-pointer"
                 >
-                  +{match.markets.length - 1} mercados
+                  Criar Aposta (+{match.markets.length - 1} mercados)
                 </button>
               ) : (
                 <span>{match.leagueCountry}</span>
@@ -182,11 +182,11 @@ export function MatchCard({ match }: { match: MatchDTO }) {
 
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#F5C542]">
-                {match.leagueName}
+                Criar Aposta (Bet Builder) • {match.leagueName}
               </span>
               <h3 className="text-lg font-extrabold text-white mt-0.5">{matchTitle}</h3>
               <p className="text-xs text-[#929BAA]">
-                Início: {kickoffLabel} • {match.sportName}
+                Combine seleções de mercados diferentes desta partida no seu bilhete.
               </p>
             </div>
 

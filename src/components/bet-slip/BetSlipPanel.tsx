@@ -363,7 +363,16 @@ export function BetSlipPanel() {
         </span>
       </div>
 
-      {selections.length > 1 && (
+      {selections.length > 1 && ticketType === "bet_builder" && (
+        <div className="px-4 py-2 border-b border-white/10 bg-[#F5C542]/10 flex items-center justify-between text-xs">
+          <span className="font-extrabold text-[#F5C542] tracking-wide">
+            CRIAR APOSTA (BET BUILDER)
+          </span>
+          <span className="font-mono font-bold text-white">{selections.length} mercados</span>
+        </div>
+      )}
+
+      {selections.length > 1 && ticketType !== "bet_builder" && (
         <div className="p-2.5 border-b border-white/10 grid grid-cols-3 gap-1.5 bg-[#090B10]/50">
           <button
             type="button"

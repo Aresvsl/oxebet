@@ -1,4 +1,4 @@
-export type TicketType = "single" | "multiple" | "system";
+export type TicketType = "single" | "multiple" | "system" | "bet_builder";
 export type TicketStatus = "pending" | "won" | "lost" | "void" | "cancelled";
 
 export interface BetSelectionInput {

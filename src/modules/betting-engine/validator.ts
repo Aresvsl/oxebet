@@ -58,14 +58,26 @@ export function validateBetTicket(
     return { valid: false, errorCode: "INVALID_STAKE", message: "Valor mínimo é R$ 1,00." };
   }
 
-  if (input.ticketType === "multiple" || input.ticketType === "system") {
+  if (input.ticketType === "bet_builder") {
+    const marketIds = new Set<string>();
+    for (const sel of input.selections) {
+      if (marketIds.has(sel.marketId)) {
+        return {
+          valid: false,
+          errorCode: "DUPLICATE_MATCH_IN_MULTIPLE",
+          message: "No Criar Aposta, escolha apenas 1 seleção por mercado.",
+        };
+      }
+      marketIds.add(sel.marketId);
+    }
+  } else if (input.ticketType === "multiple" || input.ticketType === "system") {
     const matchIds = new Set<string>();
     for (const sel of input.selections) {
       if (matchIds.has(sel.matchId)) {
         return {
           valid: false,
           errorCode: "DUPLICATE_MATCH_IN_MULTIPLE",
-          message: "Apostas múltiplas não podem combinar seleções da mesma partida.",
+          message: "Apostas múltiplas não podem combinar seleções da mesma partida (use Criar Aposta).",
         };
       }
       matchIds.add(sel.matchId);
